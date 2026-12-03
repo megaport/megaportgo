@@ -1,6 +1,7 @@
 # Unreleased
 
 ## New Features
+- Add `IPAddressService` for ordering standalone IP Address blocks: `CreateIPAddress`, `ValidateIPAddressOrder` and `BuyIPAddress` to order and purchase a block, `GetIPAddress`, `ListIPAddresses`, `UpdateIPAddress` and `DeleteIPAddress` to manage it, and `LinkIPAddressVxc`, `UnlinkIPAddressVxc` and `ListIPAddressVxcLinks` for its transit VXC links.
 - Add `SolutionService.CancelSolution`, which cancels a Solution and every member service now with `POST /v1/solutions/{uid}/cancel`. Add the `SolutionCancellationReason` constants for its optional reason. Code that implements `SolutionService`, such as a mock, needs the new method.
 - Add `CostCentre`, `ReverseDNS` and `Shutdown` to `IX` so `GetIX` returns the cost centre, reverse DNS and shutdown state the API already sends.
 - Add `SolutionService.UpdateSolution`, which changes a Solution's name and service level reference with `PUT /v1/solutions/{uid}`. An empty `ServiceLevelReference` clears it. Code that implements `SolutionService`, such as a mock, needs the new method.

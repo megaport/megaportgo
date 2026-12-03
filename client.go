@@ -116,6 +116,8 @@ type Client struct {
 	CompanyService CompanyService
 	// SolutionService provides methods for interacting with the Solutions API, such as ordering a DCI
 	SolutionService SolutionService
+	// IPAddressService provides methods for interacting with the IP Address API
+	IPAddressService IPAddressService
 
 	accessToken string    // Access Token for client
 	tokenExpiry time.Time // Token Expiration
@@ -229,6 +231,7 @@ func (c *Client) initServices() {
 	c.ProductAvailabilityService = NewProductAvailabilityService(c)
 	c.CompanyService = NewCompanyService(c)
 	c.SolutionService = NewSolutionService(c)
+	c.IPAddressService = NewIPAddressService(c)
 }
 
 // ClientOpt are options for New.
