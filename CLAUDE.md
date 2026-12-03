@@ -49,7 +49,8 @@ Client
 ├── BillingMarketService   (billing_markets.go)
 ├── NATGatewayService      (nat_gateway.go)
 ├── OrderApprovalService   (order_approvals.go)
-└── SolutionService        (solution.go)
+├── SolutionService        (solution.go)
+└── IPAddressService       (ip_address.go)
 ```
 
 Each service follows the same pattern:
