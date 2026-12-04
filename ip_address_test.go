@@ -305,7 +305,9 @@ func (suite *IPAddressClientTestSuite) TestBuyIPAddressWaitTimesOut() {
 func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrder() {
 	ctx := context.Background()
 
+	called := false
 	suite.mux.HandleFunc("/v3/networkdesign/validate", func(w http.ResponseWriter, r *http.Request) {
+		called = true
 		suite.Equal(http.MethodPost, r.Method)
 		var got []map[string]any
 		suite.NoError(json.NewDecoder(r.Body).Decode(&got))
@@ -315,6 +317,7 @@ func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrder() {
 	})
 
 	suite.NoError(suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID))
+	suite.True(called, "validate should call the networkdesign validate endpoint")
 }
 
 func (suite *IPAddressClientTestSuite) TestBuyIPAddressPendingApproval() {
