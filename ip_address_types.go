@@ -162,35 +162,6 @@ type ipAddressOrderEnvelope struct {
 	Data    []json.RawMessage `json:"data"`
 }
 
-// IPAddressOrderPrice is the pricing preview returned by
-// POST /v3/networkdesign/validate.
-type IPAddressOrderPrice struct {
-	HourlySetup          float64 `json:"hourlySetup"`
-	DailySetup           float64 `json:"dailySetup"`
-	MonthlySetup         float64 `json:"monthlySetup"`
-	HourlyRate           float64 `json:"hourlyRate"`
-	DailyRate            float64 `json:"dailyRate"`
-	MonthlyRate          float64 `json:"monthlyRate"`
-	FixedRecurringCharge float64 `json:"fixedRecurringCharge"`
-	Currency             string  `json:"currency"`
-	ProductType          string  `json:"productType"`
-}
-
-// IPAddressValidateResult is a single entry returned by
-// POST /v3/networkdesign/validate.
-type IPAddressValidateResult struct {
-	ProductUID  string              `json:"productUid"`
-	ProductType string              `json:"productType"`
-	Price       IPAddressOrderPrice `json:"price"`
-}
-
-// ipAddressValidateEnvelope is the API response envelope for validate.
-type ipAddressValidateEnvelope struct {
-	Message string                     `json:"message"`
-	Terms   string                     `json:"terms"`
-	Data    []*IPAddressValidateResult `json:"data"`
-}
-
 // LinkIPAddressVxcRequest is the body for POST /v3/products/ip_addresses/links.
 type LinkIPAddressVxcRequest struct {
 	VXCProductUID        string   `json:"vxcProductUid"`

@@ -305,18 +305,19 @@ func (suite *IPAddressClientTestSuite) TestBuyIPAddressWaitTimesOut() {
 func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrder() {
 	ctx := context.Background()
 
+	called := false
 	suite.mux.HandleFunc("/v3/networkdesign/validate", func(w http.ResponseWriter, r *http.Request) {
+		called = true
 		suite.Equal(http.MethodPost, r.Method)
-		var got []ipAddressOrderItem
+		var got []map[string]any
 		suite.NoError(json.NewDecoder(r.Body).Decode(&got))
-		suite.Equal(testIPAddressUID, got[0].ProductUID)
-		fmt.Fprintf(w, `{"message":"ok","terms":"ok","data":[{"productUid":"%s","productType":"IP_ADDRESS","price":{"monthlyRate":12.5,"currency":"USD"}}]}`, testIPAddressUID)
+		suite.Equal(testIPAddressUID, got[0]["productUid"])
+		// The validate endpoint returns an empty body for this product.
+		fmt.Fprint(w, `{"message":"ok","terms":"ok","data":[]}`)
 	})
 
-	result, err := suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID)
-	suite.NoError(err)
-	suite.Equal(testIPAddressUID, result.ProductUID)
-	suite.Equal(12.5, result.Price.MonthlyRate)
+	suite.NoError(suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID))
+	suite.True(called, "validate should call the networkdesign validate endpoint")
 }
 
 func (suite *IPAddressClientTestSuite) TestBuyIPAddressPendingApproval() {
@@ -483,17 +484,17 @@ func (suite *IPAddressClientTestSuite) TestLinkIPAddressVxcValidation() {
 }
 
 func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrderValidation() {
-	_, err := suite.ipAddressService().ValidateIPAddressOrder(context.Background(), "")
+	err := suite.ipAddressService().ValidateIPAddressOrder(context.Background(), "")
 	suite.ErrorIs(err, ErrIPAddressProductUIDRequired)
 }
 
-func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrderResponseEmpty() {
+func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrderSurfacesAPIError() {
 	ctx := context.Background()
 	suite.mux.HandleFunc("/v3/networkdesign/validate", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"message":"ok","terms":"ok","data":[]}`)
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprint(w, `{"message":"invalid design"}`)
 	})
-	_, err := suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID)
-	suite.ErrorIs(err, ErrIPAddressOrderResponseEmpty)
+	suite.Error(suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID))
 }
 
 func (suite *IPAddressClientTestSuite) TestListIPAddressResourceTags() {
