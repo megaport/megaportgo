@@ -312,7 +312,7 @@ func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrder() {
 		var got []map[string]any
 		suite.NoError(json.NewDecoder(r.Body).Decode(&got))
 		suite.Equal(testIPAddressUID, got[0]["productUid"])
-		// The validate endpoint returns an empty body for this product.
+		// The validate endpoint returns an empty data list for this product.
 		fmt.Fprint(w, `{"message":"ok","terms":"ok","data":[]}`)
 	})
 
@@ -494,7 +494,12 @@ func (suite *IPAddressClientTestSuite) TestValidateIPAddressOrderSurfacesAPIErro
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprint(w, `{"message":"invalid design"}`)
 	})
-	suite.Error(suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID))
+
+	err := suite.ipAddressService().ValidateIPAddressOrder(ctx, testIPAddressUID)
+	var apiErr *ErrorResponse
+	suite.Require().ErrorAs(err, &apiErr)
+	suite.Equal(http.StatusBadRequest, apiErr.Response.StatusCode)
+	suite.Equal("invalid design", apiErr.Message)
 }
 
 func (suite *IPAddressClientTestSuite) TestListIPAddressResourceTags() {

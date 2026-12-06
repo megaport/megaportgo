@@ -27,9 +27,10 @@ type IPAddressService interface {
 	// CreateIPAddress registers a DESIGN-state IP address block. It does not
 	// purchase the block; call BuyIPAddress with the returned ProductUID.
 	CreateIPAddress(ctx context.Context, req *CreateIPAddressRequest) (*IPAddress, error)
-	// ValidateIPAddressOrder validates a created block without purchasing it. It
-	// returns only an error, since the validate endpoint sends no body for this
-	// product.
+	// ValidateIPAddressOrder validates a created block without purchasing it. The
+	// validate endpoint returns an empty data list for this product, so it
+	// reports only an error: a validation failure from the API, or nil when the
+	// design is valid.
 	ValidateIPAddressOrder(ctx context.Context, productUID string) error
 	// BuyIPAddress purchases a previously created block and kicks off
 	// provisioning. With WaitForProvision set it returns once the block is live
@@ -79,10 +80,6 @@ func (svc *ipAddressServiceOp) CreateIPAddress(ctx context.Context, req *CreateI
 	return &envelope.Data, nil
 }
 
-// ValidateIPAddressOrder validates a created block without purchasing it. The
-// validate endpoint returns no body for this product, so an empty response is a
-// success: this reports a validation failure from the API, or nil when the
-// design is valid.
 func (svc *ipAddressServiceOp) ValidateIPAddressOrder(ctx context.Context, productUID string) error {
 	if productUID == "" {
 		return ErrIPAddressProductUIDRequired
