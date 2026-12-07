@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -927,6 +928,21 @@ func (suite *MCRClientTestSuite) TestListMCRs() {
 	suite.NoError(err)
 	suite.Equal(2, len(gotWithInactive), "Should return both active and inactive MCRs")
 	suite.Equal(wantWithInactive, gotWithInactive)
+}
+
+// TestModifyMCRCostCentreTooLong verifies ModifyMCR rejects a CostCentre
+// over 255 characters before dispatching the HTTP request.
+func (suite *MCRClientTestSuite) TestModifyMCRCostCentreTooLong() {
+	productUid := "36b3f68e-2f54-4331-bf94-f8984449365f"
+	suite.mux.HandleFunc(fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MCR, productUid), func(w http.ResponseWriter, r *http.Request) {
+		suite.FailNow("ModifyMCR must not call the API when CostCentre is too long")
+	})
+	gotRes, err := suite.client.MCRService.ModifyMCR(context.Background(), &ModifyMCRRequest{
+		MCRID:      productUid,
+		CostCentre: PtrTo(strings.Repeat("x", 256)),
+	})
+	suite.ErrorIs(err, ErrCostCentreTooLong)
+	suite.Nil(gotRes)
 }
 
 // TestModifyMCR tests the ModifyMCR method.
