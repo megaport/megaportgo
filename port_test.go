@@ -481,7 +481,7 @@ func (suite *PortClientTestSuite) TestModifyPort() {
 	req := &ModifyPortRequest{
 		PortID:                productUid,
 		Name:                  "updated-test-product",
-		CostCentre:            "US",
+		CostCentre:            PtrTo("US"),
 		MarketplaceVisibility: PtrTo(false),
 	}
 	jblob := `{

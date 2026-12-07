@@ -172,7 +172,7 @@ func (suite *ProductClientTestSuite) TestModifyProduct() {
 		ProductID:             productUid,
 		ProductType:           productType,
 		Name:                  "updated-test-product",
-		CostCentre:            "US",
+		CostCentre:            PtrTo("US"),
 		MarketplaceVisibility: PtrTo(false),
 	}
 	path := fmt.Sprintf("/v2/product/%s/%s", productType, productUid)
@@ -932,4 +932,66 @@ func (suite *ProductClientTestSuite) TestGetProductTypeBadRequest() {
 	suite.Require().ErrorAs(err, &apiErr)
 	suite.Equal(http.StatusBadRequest, apiErr.Response.StatusCode)
 	suite.Empty(productType)
+}
+
+// TestModifyCostCentreOnTheWire tests that Port, MCR and MVE modify calls send
+// a cost centre only when the caller sets it, and send "" when asked to clear.
+func (suite *ProductClientTestSuite) TestModifyCostCentreOnTheWire() {
+	const productUid = "36b3f68e-2f54-4331-bf94-f8984449365f"
+	cases := []struct {
+		name       string
+		costCentre *string
+		wantKey    bool
+		wantValue  string
+	}{
+		{name: "nil is omitted", costCentre: nil, wantKey: false},
+		{name: "empty string is sent", costCentre: PtrTo(""), wantKey: true, wantValue: ""},
+		{name: "value is sent", costCentre: PtrTo("CC12345"), wantKey: true, wantValue: "CC12345"},
+	}
+	products := []struct {
+		productType string
+		modify      func(cc *string) error
+	}{
+		{PRODUCT_MEGAPORT, func(cc *string) error {
+			_, err := suite.client.PortService.ModifyPort(context.Background(), &ModifyPortRequest{PortID: productUid, Name: "n", CostCentre: cc})
+			return err
+		}},
+		{PRODUCT_MCR, func(cc *string) error {
+			_, err := suite.client.MCRService.ModifyMCR(context.Background(), &ModifyMCRRequest{MCRID: productUid, Name: "n", CostCentre: cc})
+			return err
+		}},
+		{PRODUCT_MVE, func(cc *string) error {
+			_, err := suite.client.MVEService.ModifyMVE(context.Background(), &ModifyMVERequest{MVEID: productUid, Name: "n", CostCentre: cc})
+			return err
+		}},
+	}
+
+	for _, p := range products {
+		for _, tc := range cases {
+			suite.Run(p.productType+"/"+tc.name, func() {
+				mux := http.NewServeMux()
+				server := httptest.NewServer(mux)
+				defer server.Close()
+				u, _ := url.Parse(server.URL)
+				suite.client.BaseURL = u
+
+				mux.HandleFunc(fmt.Sprintf("/v2/product/%s/%s", p.productType, productUid), func(w http.ResponseWriter, r *http.Request) {
+					var body map[string]json.RawMessage
+					if !suite.NoError(json.NewDecoder(r.Body).Decode(&body)) {
+						http.Error(w, "bad request", http.StatusBadRequest)
+						return
+					}
+					raw, ok := body["costCentre"]
+					suite.Equal(tc.wantKey, ok)
+					if ok {
+						var got string
+						suite.NoError(json.Unmarshal(raw, &got))
+						suite.Equal(tc.wantValue, got)
+					}
+					fmt.Fprint(w, `{"message":"Product updated","data":{}}`)
+				})
+				suite.NoError(p.modify(tc.costCentre))
+			})
+		}
+	}
 }

@@ -13,6 +13,7 @@ import (
 const (
 	TEST_PORT_LOCATION_MARKET = "AU"
 	TEST_PORT_SPEED           = 10000
+	testPortCostCentre        = "cc-eng-39259"
 )
 
 // PortIntegrationTestSuite tests the Port Service.
@@ -239,6 +240,7 @@ func (suite *PortIntegrationTestSuite) testCreatePort(c *Client, ctx context.Con
 		LocationId:            location.ID,
 		Market:                location.Market,
 		LagCount:              lagCount,
+		CostCentre:            testPortCostCentre,
 		MarketPlaceVisibility: true,
 		DiversityZone:         "red",
 		WaitForProvision:      true,
@@ -358,7 +360,6 @@ func (suite *PortIntegrationTestSuite) testModifyPort(c *Client, ctx context.Con
 	_, modifyErr := c.PortService.ModifyPort(ctx, &ModifyPortRequest{
 		PortID:                portId,
 		Name:                  newPortName,
-		CostCentre:            "",
 		MarketplaceVisibility: &portInfo.MarketplaceVisibility,
 		WaitForUpdate:         true,
 		WaitForTime:           5 * time.Minute,
@@ -372,6 +373,7 @@ func (suite *PortIntegrationTestSuite) testModifyPort(c *Client, ctx context.Con
 		suite.FailNowf("could not find port", "could not find port %v", err)
 	}
 	suite.EqualValues(newPortName, secondGetPortInfo.Name)
+	suite.Equal(testPortCostCentre, secondGetPortInfo.CostCentre, "a rename with CostCentre nil must keep the cost centre")
 }
 
 // testCancelPort verifies that scheduled deletion (cancel later) is rejected.

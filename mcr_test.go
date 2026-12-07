@@ -941,7 +941,7 @@ func (suite *MCRClientTestSuite) TestModifyMCR() {
 	req := &ModifyMCRRequest{
 		MCRID:                 productUid,
 		Name:                  "test-mcr-updated",
-		CostCentre:            "US",
+		CostCentre:            PtrTo("US"),
 		MarketplaceVisibility: PtrTo(false),
 		MCRAsn:                PtrTo(64512),
 	}

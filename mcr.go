@@ -126,7 +126,7 @@ type CreateMCRPrefixFilterListResponse struct {
 type ModifyMCRRequest struct {
 	MCRID                 string
 	Name                  string
-	CostCentre            string
+	CostCentre            *string
 	MarketplaceVisibility *bool
 	ContractTermMonths    *int
 	// MCRAsn updates the MCR's BGP ASN in place when non-nil. The Megaport
@@ -507,7 +507,7 @@ func (svc *MCRServiceOp) ModifyMCR(ctx context.Context, req *ModifyMCRRequest) (
 	if req == nil {
 		return nil, ErrModifyMCRRequestNil
 	}
-	if len(req.CostCentre) > 255 {
+	if req.CostCentre != nil && len(*req.CostCentre) > 255 {
 		return nil, ErrCostCentreTooLong
 	}
 	modifyReq := &ModifyProductRequest{

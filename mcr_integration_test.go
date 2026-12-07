@@ -87,7 +87,6 @@ func (suite *MCRIntegrationTestSuite) TestMCRLifecycle() {
 	_, modifyErr := mcrSvc.ModifyMCR(ctx, &ModifyMCRRequest{
 		MCRID:                 mcrId,
 		Name:                  newMCRName,
-		CostCentre:            "",
 		MarketplaceVisibility: &mcr.MarketplaceVisibility,
 		WaitForUpdate:         true,
 		WaitForTime:           5 * time.Minute,

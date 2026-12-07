@@ -87,7 +87,7 @@ type ModifyMVERequest struct {
 	// MarketplaceVisibility is forwarded to the API when non-nil. Leave nil
 	// to leave the current visibility unchanged.
 	MarketplaceVisibility *bool
-	CostCentre            string
+	CostCentre            *string
 	ContractTermMonths    *int // Contract term in months
 	// Vnics updates the description for each vNIC on the MVE. Order matters —
 	// entries map positionally to the existing vNICs. Leave nil or empty to
@@ -256,7 +256,7 @@ func (svc *MVEServiceOp) ModifyMVE(ctx context.Context, req *ModifyMVERequest) (
 	if req == nil {
 		return nil, ErrModifyMVERequestNil
 	}
-	if len(req.CostCentre) > maxCostCentreLength {
+	if req.CostCentre != nil && len(*req.CostCentre) > maxCostCentreLength {
 		return nil, ErrCostCentreTooLong
 	}
 
@@ -268,9 +268,7 @@ func (svc *MVEServiceOp) ModifyMVE(ctx context.Context, req *ModifyMVERequest) (
 	if req.Name != "" {
 		modifyProductReq.Name = req.Name
 	}
-	if req.CostCentre != "" {
-		modifyProductReq.CostCentre = req.CostCentre
-	}
+	modifyProductReq.CostCentre = req.CostCentre
 	if req.ContractTermMonths != nil {
 		modifyProductReq.ContractTermMonths = *req.ContractTermMonths
 	}

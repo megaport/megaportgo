@@ -602,7 +602,6 @@ func (suite *MVEClientTestSuite) TestModifyMVE() {
 		ProductID:   req.MVEID,
 		ProductType: PRODUCT_MVE,
 		Name:        req.Name,
-		CostCentre:  "",
 	}
 	path := fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MVE, productUid)
 	suite.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
@@ -758,7 +757,7 @@ func (suite *MVEClientTestSuite) TestModifyMVECostCentreTooLong() {
 	})
 	req := &ModifyMVERequest{
 		MVEID:      "36b3f68e-2f54-4331-bf94-f8984449365f",
-		CostCentre: strings.Repeat("x", 256),
+		CostCentre: PtrTo(strings.Repeat("x", 256)),
 	}
 	gotRes, err := mveSvc.ModifyMVE(ctx, req)
 	suite.ErrorIs(err, ErrCostCentreTooLong)

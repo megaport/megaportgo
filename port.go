@@ -97,7 +97,7 @@ type ModifyPortRequest struct {
 	PortID                string
 	Name                  string
 	MarketplaceVisibility *bool
-	CostCentre            string
+	CostCentre            *string
 	ContractTermMonths    *int
 
 	WaitForUpdate bool          // Wait until the Port updates before returning
@@ -334,7 +334,7 @@ func (svc *PortServiceOp) ModifyPort(ctx context.Context, req *ModifyPortRequest
 	if req == nil {
 		return nil, ErrModifyPortRequestNil
 	}
-	if len(req.CostCentre) > 255 {
+	if req.CostCentre != nil && len(*req.CostCentre) > 255 {
 		return nil, ErrCostCentreTooLong
 	}
 
