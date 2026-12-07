@@ -285,7 +285,7 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApprovalEmptyComment(
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
 		suite.JSONEq(`{}`, string(body))
-		fmt.Fprint(w, `{"message": "Success", "data": "Order request approved successfully"}`)
+		fmt.Fprint(w, `{"message": "Order request approved successfully", "terms": "This data is subject to the Acceptable Use Policy https://www.megaport.com/legal/acceptable-use-policy"}`)
 	})
 
 	err := suite.client.OrderApprovalService.ApproveOrderApproval(ctx, uid, &OrderApprovalActionRequest{})
