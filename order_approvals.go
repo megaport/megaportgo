@@ -133,7 +133,7 @@ type ListOrderApprovalsResponse struct {
 
 // OrderApprovalActionRequest represents a request to approve, reject, or withdraw an order approval.
 type OrderApprovalActionRequest struct {
-	Comments string `json:"comments,omitempty"`
+	Comments string `json:"comment,omitempty"`
 }
 
 // ListOrderApprovals lists order approval requests from the Megaport API.

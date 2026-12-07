@@ -2,7 +2,6 @@ package megaport
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -267,9 +266,7 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("Looks good", req.Comments)
+		suite.JSONEq(`{"comment":"Looks good"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
@@ -293,9 +290,7 @@ func (suite *OrderApprovalClientTestSuite) TestRejectOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("Not approved", req.Comments)
+		suite.JSONEq(`{"comment":"Not approved"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
@@ -319,9 +314,7 @@ func (suite *OrderApprovalClientTestSuite) TestWithdrawOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("No longer needed", req.Comments)
+		suite.JSONEq(`{"comment":"No longer needed"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
