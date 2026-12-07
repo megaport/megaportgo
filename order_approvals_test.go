@@ -2,7 +2,6 @@ package megaport
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -267,15 +266,29 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("Looks good", req.Comments)
+		suite.JSONEq(`{"comment":"Looks good"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
 	err := suite.client.OrderApprovalService.ApproveOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "Looks good",
+		Comment: "Looks good",
 	})
+	suite.NoError(err)
+}
+
+func (suite *OrderApprovalClientTestSuite) TestApproveOrderApprovalEmptyComment() {
+	ctx := context.Background()
+	uid := "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/approve", uid), func(w http.ResponseWriter, r *http.Request) {
+		suite.testMethod(r, http.MethodPost)
+		body, err := io.ReadAll(r.Body)
+		suite.Require().NoError(err)
+		suite.JSONEq(`{}`, string(body))
+		fmt.Fprint(w, `{"message": "Order request approved successfully", "terms": "This data is subject to the Acceptable Use Policy https://www.megaport.com/legal/acceptable-use-policy"}`)
+	})
+
+	err := suite.client.OrderApprovalService.ApproveOrderApproval(ctx, uid, &OrderApprovalActionRequest{})
 	suite.NoError(err)
 }
 
@@ -293,14 +306,12 @@ func (suite *OrderApprovalClientTestSuite) TestRejectOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("Not approved", req.Comments)
+		suite.JSONEq(`{"comment":"Not approved"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
 	err := suite.client.OrderApprovalService.RejectOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "Not approved",
+		Comment: "Not approved",
 	})
 	suite.NoError(err)
 }
@@ -319,14 +330,12 @@ func (suite *OrderApprovalClientTestSuite) TestWithdrawOrderApproval() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		suite.Require().NoError(err)
-		var req OrderApprovalActionRequest
-		suite.Require().NoError(json.Unmarshal(body, &req))
-		suite.Equal("No longer needed", req.Comments)
+		suite.JSONEq(`{"comment":"No longer needed"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
 
 	err := suite.client.OrderApprovalService.WithdrawOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "No longer needed",
+		Comment: "No longer needed",
 	})
 	suite.NoError(err)
 }
