@@ -364,7 +364,7 @@ func (suite *PortIntegrationTestSuite) testModifyPort(c *Client, ctx context.Con
 		WaitForUpdate:         true,
 		WaitForTime:           5 * time.Minute,
 	})
-	if err != nil {
+	if modifyErr != nil {
 		suite.FailNowf("could not modify port", "could not modify port %v", modifyErr)
 	}
 
