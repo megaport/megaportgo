@@ -27,9 +27,11 @@ type IPAddressService interface {
 	// CreateIPAddress registers a DESIGN-state IP address block. It does not
 	// purchase the block; call BuyIPAddress with the returned ProductUID.
 	CreateIPAddress(ctx context.Context, req *CreateIPAddressRequest) (*IPAddress, error)
-	// ValidateIPAddressOrder validates a created block without purchasing it and
-	// returns a pricing preview.
-	ValidateIPAddressOrder(ctx context.Context, productUID string) (*IPAddressValidateResult, error)
+	// ValidateIPAddressOrder validates a created block without purchasing it. The
+	// validate endpoint returns an empty data list for this product, so it
+	// reports only an error: a validation failure from the API, or nil when the
+	// design is valid.
+	ValidateIPAddressOrder(ctx context.Context, productUID string) error
 	// BuyIPAddress purchases a previously created block and kicks off
 	// provisioning. With WaitForProvision set it returns once the block is live
 	// and its network has been allocated.
@@ -78,18 +80,12 @@ func (svc *ipAddressServiceOp) CreateIPAddress(ctx context.Context, req *CreateI
 	return &envelope.Data, nil
 }
 
-func (svc *ipAddressServiceOp) ValidateIPAddressOrder(ctx context.Context, productUID string) (*IPAddressValidateResult, error) {
+func (svc *ipAddressServiceOp) ValidateIPAddressOrder(ctx context.Context, productUID string) error {
 	if productUID == "" {
-		return nil, ErrIPAddressProductUIDRequired
+		return ErrIPAddressProductUIDRequired
 	}
-	var envelope ipAddressValidateEnvelope
-	if _, err := svc.postNetworkDesign(ctx, ipAddressValidatePath, productUID, &envelope); err != nil {
-		return nil, err
-	}
-	if len(envelope.Data) == 0 {
-		return nil, ErrIPAddressOrderResponseEmpty
-	}
-	return envelope.Data[0], nil
+	_, err := svc.postNetworkDesign(ctx, ipAddressValidatePath, productUID, nil)
+	return err
 }
 
 func (svc *ipAddressServiceOp) BuyIPAddress(ctx context.Context, req *BuyIPAddressRequest) (*IPAddress, error) {
