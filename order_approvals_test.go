@@ -271,7 +271,7 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApproval() {
 	})
 
 	err := suite.client.OrderApprovalService.ApproveOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "Looks good",
+		Comment: "Looks good",
 	})
 	suite.NoError(err)
 }
@@ -311,7 +311,7 @@ func (suite *OrderApprovalClientTestSuite) TestRejectOrderApproval() {
 	})
 
 	err := suite.client.OrderApprovalService.RejectOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "Not approved",
+		Comment: "Not approved",
 	})
 	suite.NoError(err)
 }
@@ -335,7 +335,7 @@ func (suite *OrderApprovalClientTestSuite) TestWithdrawOrderApproval() {
 	})
 
 	err := suite.client.OrderApprovalService.WithdrawOrderApproval(ctx, uid, &OrderApprovalActionRequest{
-		Comments: "No longer needed",
+		Comment: "No longer needed",
 	})
 	suite.NoError(err)
 }
