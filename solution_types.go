@@ -39,6 +39,28 @@ type Solution struct {
 	CompanyName string `json:"companyName"`
 }
 
+// SolutionSummary is a Solution as listed by GET /v1/solutions. Read a Solution's members, locations, speed and
+// provisioning status with GetSolution.
+type SolutionSummary struct {
+	UID                   string `json:"uid"`
+	Type                  string `json:"type"`
+	Name                  string `json:"name"`
+	Active                bool   `json:"active"`
+	Locked                bool   `json:"locked"`
+	ServiceLevelReference string `json:"serviceLevelReference"`
+	ProjectUID            string `json:"projectUid"`
+	// ContractTermMonths is 0 when the API sends no term.
+	ContractTermMonths int `json:"contractTermMonths"`
+	// MemberServiceUIDs are the product UIDs of the Solution's services.
+	MemberServiceUIDs []string `json:"memberServiceUids"`
+}
+
+// ListSolutionsRequest represents a request to list the Solutions of the caller's company.
+type ListSolutionsRequest struct {
+	// IncludeInactive also lists cancelled Solutions.
+	IncludeInactive bool
+}
+
 // MemberUID returns the product UID of the member with the given role, or "" when the Solution has none.
 func (s *Solution) MemberUID(role string) string {
 	for _, m := range s.Members {
@@ -73,6 +95,17 @@ type SolutionBillable struct {
 	// ContractStartDate and ContractEndDate are nil before billing starts.
 	ContractStartDate *Time `json:"contractStartDate"`
 	ContractEndDate   *Time `json:"contractEndDate"`
+	// Price is the Solution's current monthly price. It is nil when the API cannot work the price out.
+	Price *SolutionPrice `json:"price"`
+}
+
+// SolutionPrice is a Solution's monthly price. The API sends no rates to a company without pricing visibility.
+type SolutionPrice struct {
+	Currency string `json:"currency"`
+	// MonthlyRate is the price the company pays each month, after discounts.
+	MonthlyRate *float64 `json:"monthlyRate"`
+	// MonthlyRackRate is the monthly price before discounts.
+	MonthlyRackRate *float64 `json:"monthlyRackRate"`
 }
 
 // BuyDCIRequest represents a request to buy a DCI: a Port at each end and a VXC between them, placed as one order.
@@ -197,6 +230,13 @@ type solutionAPIResponse struct {
 	Message string    `json:"message"`
 	Terms   string    `json:"terms"`
 	Data    *Solution `json:"data"`
+}
+
+// solutionListAPIResponse is the envelope returned by GET /v1/solutions.
+type solutionListAPIResponse struct {
+	Message string             `json:"message"`
+	Terms   string             `json:"terms"`
+	Data    []*SolutionSummary `json:"data"`
 }
 
 // solutionBillableAPIResponse is the envelope returned by GET /v1/solutions/{uid}/billable.

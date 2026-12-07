@@ -1,6 +1,8 @@
 # Unreleased
 
 ## New Features
+- Add `SolutionService.ListSolutions`, which lists the caller's company's Solutions as `SolutionSummary` values with `GET /v1/solutions`. It lists active Solutions only; set `ListSolutionsRequest.IncludeInactive` to include cancelled ones. A summary has no locations, speed or provisioning status; read those with `GetSolution`. Add `SolutionService.LockSolution` and `UnlockSolution`, which lock and unlock a Solution with `POST` and `DELETE /v1/solutions/{uid}/lock`. The API refuses to update or cancel a locked Solution. Code that implements `SolutionService`, such as a mock, needs the new methods.
+- Add `Price` (`*SolutionPrice`) to `SolutionBillable` so `GetSolutionBillable` returns the Solution's currency and monthly rate, with and without discounts. `Price` is nil when the API cannot work out the price, and the rates are nil for a company without pricing visibility.
 - Add `IPAddressService` for ordering standalone IP Address blocks: `CreateIPAddress`, `ValidateIPAddressOrder` and `BuyIPAddress` to order and purchase a block, `GetIPAddress`, `ListIPAddresses`, `UpdateIPAddress` and `DeleteIPAddress` to manage it, and `LinkIPAddressVxc`, `UnlinkIPAddressVxc` and `ListIPAddressVxcLinks` for its transit VXC links.
 - Add `SolutionService.CancelSolution`, which cancels a Solution and every member service now with `POST /v1/solutions/{uid}/cancel`. Add the `SolutionCancellationReason` constants for its optional reason. Code that implements `SolutionService`, such as a mock, needs the new method.
 - Add `CostCentre`, `ReverseDNS` and `Shutdown` to `IX` so `GetIX` returns the cost centre, reverse DNS and shutdown state the API already sends.
