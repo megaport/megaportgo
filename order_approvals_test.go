@@ -276,6 +276,22 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApproval() {
 	suite.NoError(err)
 }
 
+func (suite *OrderApprovalClientTestSuite) TestApproveOrderApprovalEmptyComment() {
+	ctx := context.Background()
+	uid := "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+
+	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/approve", uid), func(w http.ResponseWriter, r *http.Request) {
+		suite.testMethod(r, http.MethodPost)
+		body, err := io.ReadAll(r.Body)
+		suite.Require().NoError(err)
+		suite.JSONEq(`{}`, string(body))
+		fmt.Fprint(w, `{"message": "Success", "data": "Order request approved successfully"}`)
+	})
+
+	err := suite.client.OrderApprovalService.ApproveOrderApproval(ctx, uid, &OrderApprovalActionRequest{})
+	suite.NoError(err)
+}
+
 func (suite *OrderApprovalClientTestSuite) TestRejectOrderApproval() {
 	ctx := context.Background()
 	uid := "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
