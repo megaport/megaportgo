@@ -26,6 +26,8 @@ type SolutionService interface {
 	UpdateSolution(ctx context.Context, req *UpdateSolutionRequest) error
 	// CancelSolution cancels a Solution now, with every member service.
 	CancelSolution(ctx context.Context, req *CancelSolutionRequest) error
+	// GetSolutionCancellationCharges gets the early termination fee that CancelSolution would charge now.
+	GetSolutionCancellationCharges(ctx context.Context, solutionUID string) (*SolutionCancellationCharges, error)
 	// LockSolution locks a Solution, so it cannot be changed or cancelled until it is unlocked.
 	LockSolution(ctx context.Context, solutionUID string) error
 	// UnlockSolution unlocks a Solution.
@@ -268,6 +270,36 @@ func (svc *SolutionServiceOp) CancelSolution(ctx context.Context, req *CancelSol
 	}
 
 	return svc.Client.doDiscard(ctx, clientReq)
+}
+
+// GetSolutionCancellationCharges gets the early termination fee that a cancel of the Solution would charge now,
+// using GET /v1/solutions/{uid}/cancellation_charges. It does not cancel the Solution. The API refuses the request
+// for a Solution that is already inactive. It answers 409 once a cancellation has charged its fee but not finished.
+func (svc *SolutionServiceOp) GetSolutionCancellationCharges(ctx context.Context, solutionUID string) (*SolutionCancellationCharges, error) {
+	if solutionUID == "" {
+		return nil, ErrSolutionUIDRequired
+	}
+
+	req, err := svc.Client.NewRequest(ctx, http.MethodGet, svc.solutionURL(solutionUID, "cancellation_charges"), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := svc.Client.Do(ctx, req, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+
+	resp := solutionCancellationChargesAPIResponse{}
+	if err = json.NewDecoder(response.Body).Decode(&resp); err != nil {
+		return nil, fmt.Errorf("failed to decode GetSolutionCancellationCharges response: %w", err)
+	}
+	if resp.Data == nil {
+		return nil, ErrSolutionResponseEmpty
+	}
+
+	return resp.Data, nil
 }
 
 // LockSolution locks a Solution using POST /v1/solutions/{uid}/lock. While a Solution is locked, the API refuses

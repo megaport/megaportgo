@@ -383,6 +383,79 @@ func (suite *SolutionClientTestSuite) TestGetSolutionBillable() {
 	}, got)
 }
 
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationCharges() {
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		suite.Equal(http.MethodGet, r.Method)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{
+			"message": "Found cancellation charges for solution",
+			"data": {
+				"terminatesAt": "2026-06-15T00:00:00.000Z",
+				"contractEndsAt": "2027-05-01T00:00:00.000Z",
+				"remainingDays": 320,
+				"currency": "USD",
+				"recurringCharge": 3600,
+				"payOutContract": 35984.22,
+				"total": 35984.22
+			}
+		}`)
+	})
+
+	got, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Require().NotNil(got)
+	suite.True(got.TerminatesAt.Equal(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.UTC)))
+	suite.True(got.ContractEndsAt.Equal(time.Date(2027, time.May, 1, 0, 0, 0, 0, time.UTC)))
+	suite.Equal(320, got.RemainingDays)
+	suite.Equal("USD", got.Currency)
+	suite.Require().NotNil(got.RecurringCharge)
+	suite.Equal(3600.0, *got.RecurringCharge)
+	suite.Require().NotNil(got.PayOutContract)
+	suite.Equal(35984.22, *got.PayOutContract)
+	suite.Require().NotNil(got.Total)
+	suite.Equal(35984.22, *got.Total)
+}
+
+// A company without pricing visibility gets no amounts, and a Solution before billing has no contract end.
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationChargesWithoutAmounts() {
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data": {"terminatesAt": "2026-06-15T00:00:00.000Z", "remainingDays": 0}}`)
+	})
+
+	got, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Require().NotNil(got)
+	suite.NotNil(got.TerminatesAt)
+	suite.Nil(got.ContractEndsAt)
+	suite.Equal(0, got.RemainingDays)
+	suite.Empty(got.Currency)
+	suite.Nil(got.RecurringCharge)
+	suite.Nil(got.PayOutContract)
+	suite.Nil(got.Total)
+}
+
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationChargesErrors() {
+	status, body := http.StatusConflict, `{"message": "A cancellation of the solution is in progress"}`
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
+	})
+
+	_, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	var apiErr *ErrorResponse
+	suite.Require().True(errors.As(err, &apiErr))
+	suite.Equal(http.StatusConflict, apiErr.Response.StatusCode)
+
+	status, body = http.StatusOK, `{"message": "ok", "data": null}`
+	_, err = suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.ErrorIs(err, ErrSolutionResponseEmpty)
+
+	_, err = suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, "")
+	suite.ErrorIs(err, ErrSolutionUIDRequired)
+}
+
 // A company without pricing visibility gets a price with no rates, and a Solution the API cannot price gets none.
 func (suite *SolutionClientTestSuite) TestGetSolutionBillableWithoutRates() {
 	body := `{"currency": "USD"}`

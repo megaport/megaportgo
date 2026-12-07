@@ -108,8 +108,29 @@ type SolutionPrice struct {
 	MonthlyRackRate *float64 `json:"monthlyRackRate"`
 }
 
+// SolutionCancellationCharges is the cost of a cancel of a Solution now, as returned by
+// GET /v1/solutions/{uid}/cancellation_charges. The API leaves out Currency, PayOutContract, RecurringCharge and
+// Total for a company without pricing visibility, so a nil amount means "not shown", not "no fee".
+type SolutionCancellationCharges struct {
+	// TerminatesAt is when the cancellation would take effect.
+	TerminatesAt *Time `json:"terminatesAt"`
+	// ContractEndsAt is the end of the contract term. It is nil for a Solution with no term, and before billing starts.
+	ContractEndsAt *Time `json:"contractEndsAt"`
+	// RemainingDays is the number of whole days from the termination to the contract end that the fee covers.
+	// It is 0 when no fee is due.
+	RemainingDays int `json:"remainingDays"`
+	// Currency is the currency the Solution bills in.
+	Currency string `json:"currency"`
+	// RecurringCharge is the monthly rate the fee is worked out from. It is 0 when no fee is due.
+	RecurringCharge *float64 `json:"recurringCharge"`
+	// PayOutContract is the early termination fee, after discounts. It is 0 when no fee is due.
+	PayOutContract *float64 `json:"payOutContract"`
+	// Total is the total cost of the cancel, which is the early termination fee.
+	Total *float64 `json:"total"`
+}
+
 // BuyDCIRequest represents a request to buy a DCI: a Port at each end and a VXC between them, placed as one order.
-// The API accepts a Term of 12, 24 or 36 months. Both Ports and the VXC take the same PortSpeed, Term and AutoRenewTerm.
+// The API accepts a Term of 12, 24, 36, 48 or 60 months. Both Ports and the VXC take the same PortSpeed, Term and AutoRenewTerm.
 type BuyDCIRequest struct {
 	Name                  string // The name of the DCI. Each member service is ordered with this name.
 	AEndLocationID        int
@@ -237,6 +258,13 @@ type solutionListAPIResponse struct {
 	Message string             `json:"message"`
 	Terms   string             `json:"terms"`
 	Data    []*SolutionSummary `json:"data"`
+}
+
+// solutionCancellationChargesAPIResponse is the envelope returned by GET /v1/solutions/{uid}/cancellation_charges.
+type solutionCancellationChargesAPIResponse struct {
+	Message string                       `json:"message"`
+	Terms   string                       `json:"terms"`
+	Data    *SolutionCancellationCharges `json:"data"`
 }
 
 // solutionBillableAPIResponse is the envelope returned by GET /v1/solutions/{uid}/billable.
