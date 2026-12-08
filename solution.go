@@ -20,7 +20,7 @@ type SolutionService interface {
 	ListSolutions(ctx context.Context, req *ListSolutionsRequest) ([]*SolutionSummary, error)
 	// GetSolution gets a Solution and its member services.
 	GetSolution(ctx context.Context, solutionUID string) (*Solution, error)
-	// GetSolutionBillable gets a Solution's current term and auto-renew setting.
+	// GetSolutionBillable gets a Solution's current term, auto-renew setting, and price.
 	GetSolutionBillable(ctx context.Context, solutionUID string) (*SolutionBillable, error)
 	// UpdateSolution changes a Solution's name and service level reference.
 	UpdateSolution(ctx context.Context, req *UpdateSolutionRequest) error
@@ -204,7 +204,8 @@ func (svc *SolutionServiceOp) GetSolution(ctx context.Context, solutionUID strin
 	return resp.Data, nil
 }
 
-// GetSolutionBillable gets a Solution's current term using GET /v1/solutions/{uid}/billable.
+// GetSolutionBillable gets a Solution's current term, auto-renew setting, and price using
+// GET /v1/solutions/{uid}/billable.
 // Before billing starts, the term and auto-renew setting are as ordered and the term dates are nil.
 func (svc *SolutionServiceOp) GetSolutionBillable(ctx context.Context, solutionUID string) (*SolutionBillable, error) {
 	if solutionUID == "" {

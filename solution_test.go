@@ -566,6 +566,93 @@ func (suite *SolutionClientTestSuite) TestListSolutionsAPIError() {
 }
 
 // The API answers a lock or an unlock with 204 and no body.
+// A response body that is not valid JSON gives a decode error that names the method.
+func (suite *SolutionClientTestSuite) TestSolutionDecodeErrors() {
+	tests := []struct {
+		name string
+		path string
+		call func() error
+	}{
+		{
+			name: "ListSolutions",
+			path: "/v1/solutions",
+			call: func() error {
+				_, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+				return err
+			},
+		},
+		{
+			name: "GetSolution",
+			path: testSolutionPath,
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolution(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+		{
+			name: "GetSolutionBillable",
+			path: testSolutionPath + "/billable",
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolutionBillable(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+		{
+			name: "GetSolutionCancellationCharges",
+			path: testSolutionPath + "/cancellation_charges",
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			// An empty gotMethod means that no request reached the path.
+			var gotMethod string
+			suite.mux.HandleFunc(tt.path, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod = r.Method
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, `{"data": `)
+			})
+
+			err := tt.call()
+			suite.Equal(http.MethodGet, gotMethod, "expected a GET request to %s", tt.path)
+			suite.Require().Error(err)
+			suite.ErrorContains(err, "failed to decode "+tt.name+" response")
+			suite.ErrorIs(err, io.ErrUnexpectedEOF)
+
+			var apiErr *ErrorResponse
+			suite.NotErrorAs(err, &apiErr, "a decode error is not an API error")
+		})
+	}
+}
+
+// BuyDCI returns the JSON error as it is when the order response is not valid JSON.
+func (suite *SolutionClientTestSuite) TestBuyDCIDecodeError() {
+	// An empty gotMethod means that no request reached the path.
+	var gotMethod string
+	suite.mux.HandleFunc("/v4/networkdesign/buy", func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data": invalid}`)
+	})
+
+	resp, err := suite.client.SolutionService.BuyDCI(suite.ctx, &BuyDCIRequest{
+		Name: "My DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: 1000, Term: 12,
+	})
+	suite.Equal(http.MethodPost, gotMethod)
+	suite.Nil(resp)
+	suite.Require().Error(err)
+
+	var syntaxErr *json.SyntaxError
+	suite.ErrorAs(err, &syntaxErr)
+
+	var apiErr *ErrorResponse
+	suite.NotErrorAs(err, &apiErr, "a decode error is not an API error")
+}
+
 func (suite *SolutionClientTestSuite) TestLockAndUnlockSolution() {
 	var methods []string
 	suite.mux.HandleFunc(testSolutionPath+"/lock", func(w http.ResponseWriter, r *http.Request) {
