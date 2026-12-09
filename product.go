@@ -59,10 +59,10 @@ func NewProductService(c *Client) *ProductServiceOp {
 type ModifyProductRequest struct {
 	ProductID             string
 	ProductType           string
-	Name                  string `json:"name,omitempty"`
-	CostCentre            string `json:"costCentre"`
-	MarketplaceVisibility *bool  `json:"marketplaceVisibility,omitempty"`
-	ContractTermMonths    int    `json:"term,omitempty"`
+	Name                  string  `json:"name,omitempty"`
+	CostCentre            *string `json:"costCentre,omitempty"`
+	MarketplaceVisibility *bool   `json:"marketplaceVisibility,omitempty"`
+	ContractTermMonths    int     `json:"term,omitempty"`
 	// ASN is currently only meaningful for MCR products. Sent as-is to the
 	// PUT /v2/product/mcr2/{productUid} endpoint when non-nil.
 	ASN *int `json:"asn,omitempty"`

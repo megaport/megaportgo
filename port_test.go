@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -473,6 +474,21 @@ func (suite *PortClientTestSuite) TestGetPort() {
 	suite.Equal(want, got)
 }
 
+// TestModifyPortCostCentreTooLong verifies ModifyPort rejects a CostCentre
+// over 255 characters before dispatching the HTTP request.
+func (suite *PortClientTestSuite) TestModifyPortCostCentreTooLong() {
+	productUid := "36b3f68e-2f54-4331-bf94-f8984449365f"
+	suite.mux.HandleFunc(fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MEGAPORT, productUid), func(w http.ResponseWriter, r *http.Request) {
+		suite.FailNow("ModifyPort must not call the API when CostCentre is too long")
+	})
+	gotRes, err := suite.client.PortService.ModifyPort(context.Background(), &ModifyPortRequest{
+		PortID:     productUid,
+		CostCentre: PtrTo(strings.Repeat("x", 256)),
+	})
+	suite.ErrorIs(err, ErrCostCentreTooLong)
+	suite.Nil(gotRes)
+}
+
 func (suite *PortClientTestSuite) TestModifyPort() {
 	ctx := context.Background()
 
@@ -481,7 +497,7 @@ func (suite *PortClientTestSuite) TestModifyPort() {
 	req := &ModifyPortRequest{
 		PortID:                productUid,
 		Name:                  "updated-test-product",
-		CostCentre:            "US",
+		CostCentre:            PtrTo("US"),
 		MarketplaceVisibility: PtrTo(false),
 	}
 	jblob := `{
