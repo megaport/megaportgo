@@ -169,6 +169,20 @@ func (suite *SolutionClientTestSuite) TestBuyDCINoServiceLevelReference() {
 	suite.Equal(false, got.NetworkDesign[0]["autoRenewTerm"])
 }
 
+// Each Port takes the diversity zone of its own end.
+func (suite *SolutionClientTestSuite) TestBuyDCIBEndDiversityZone() {
+	got := suite.handleDCIBuy()
+
+	_, err := suite.client.SolutionService.BuyDCI(suite.ctx, &BuyDCIRequest{
+		Name: "DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: 1000, Term: 12,
+		BEndDiversityZone: "blue",
+	})
+	suite.NoError(err)
+	suite.Require().Len(got.NetworkDesign, 2)
+	suite.Equal(map[string]any{}, got.NetworkDesign[0]["config"])
+	suite.Equal(map[string]any{"diversityZone": "blue"}, got.NetworkDesign[1]["config"])
+}
+
 func (suite *SolutionClientTestSuite) TestBuyDCIInvalidRequest() {
 	suite.mux.HandleFunc("/v4/networkdesign/buy", func(w http.ResponseWriter, r *http.Request) {
 		suite.Fail("an invalid request must not reach the API")
@@ -207,6 +221,27 @@ func (suite *SolutionClientTestSuite) TestBuyDCIResponseMissingSolution() {
 		Name: "My DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: 1000, Term: 12,
 	})
 	suite.ErrorIs(err, ErrDCIOrderResponseMissingSolution)
+}
+
+// TestBuyDCIWaitSucceeds tests that BuyDCI returns without an error once the DCI is provisioned.
+// The poll interval is longer than the wait, so the check that passes is the last one, made when the wait ends.
+func (suite *SolutionClientTestSuite) TestBuyDCIWaitSucceeds() {
+	suite.handleDCIBuy()
+	reads := 0
+	suite.mux.HandleFunc(testSolutionPath, func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"data": {"uid": %q, "type": "DCI", "provisioningStatus": "LIVE"}}`, testSolutionUID)
+	})
+
+	got, err := suite.client.SolutionService.BuyDCI(suite.ctx, &BuyDCIRequest{
+		Name: "My DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: 1000, Term: 12,
+		WaitForProvision: true,
+		WaitForTime:      100 * time.Millisecond,
+	})
+	suite.NoError(err)
+	suite.Equal(&BuyDCIResponse{SolutionUID: testSolutionUID}, got)
+	suite.Equal(1, reads)
 }
 
 // TestBuyDCIWaitFails tests that BuyDCI returns the order response when the provisioning wait fails.
@@ -332,18 +367,322 @@ func (suite *SolutionClientTestSuite) TestGetSolutionBillable() {
 				"contractStartDate": 1767225600000,
 				"contractEndDate": null,
 				"contractTermMonths": 12,
-				"price": null
+				"price": {"solutionType": "DCI", "currency": "USD", "monthlyRackRate": 1500.50, "monthlyRate": 1200, "prices": [], "discounts": []}
 			}
 		}`)
 	})
 
 	got, err := suite.client.SolutionService.GetSolutionBillable(suite.ctx, testSolutionUID)
 	suite.NoError(err)
+	rackRate, rate := 1500.50, 1200.0
 	suite.Equal(&SolutionBillable{
 		ContractTermMonths: 12,
 		AutoRenewTerm:      true,
 		ContractStartDate:  &Time{Time: time.Unix(1767225600, 0)},
+		Price:              &SolutionPrice{Currency: "USD", MonthlyRackRate: &rackRate, MonthlyRate: &rate},
 	}, got)
+}
+
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationCharges() {
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		suite.Equal(http.MethodGet, r.Method)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{
+			"message": "Found cancellation charges for solution",
+			"data": {
+				"terminatesAt": "2026-06-15T00:00:00.000Z",
+				"contractEndsAt": "2027-05-01T00:00:00.000Z",
+				"remainingDays": 320,
+				"currency": "USD",
+				"recurringCharge": 3600,
+				"payOutContract": 35984.22,
+				"total": 35984.22
+			}
+		}`)
+	})
+
+	got, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Require().NotNil(got)
+	suite.True(got.TerminatesAt.Equal(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.UTC)))
+	suite.True(got.ContractEndsAt.Equal(time.Date(2027, time.May, 1, 0, 0, 0, 0, time.UTC)))
+	suite.Equal(320, got.RemainingDays)
+	suite.Equal("USD", got.Currency)
+	suite.Require().NotNil(got.RecurringCharge)
+	suite.Equal(3600.0, *got.RecurringCharge)
+	suite.Require().NotNil(got.PayOutContract)
+	suite.Equal(35984.22, *got.PayOutContract)
+	suite.Require().NotNil(got.Total)
+	suite.Equal(35984.22, *got.Total)
+}
+
+// A company without pricing visibility gets no amounts, and a Solution before billing has no contract end.
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationChargesWithoutAmounts() {
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data": {"terminatesAt": "2026-06-15T00:00:00.000Z", "remainingDays": 0}}`)
+	})
+
+	got, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Require().NotNil(got)
+	suite.NotNil(got.TerminatesAt)
+	suite.Nil(got.ContractEndsAt)
+	suite.Equal(0, got.RemainingDays)
+	suite.Empty(got.Currency)
+	suite.Nil(got.RecurringCharge)
+	suite.Nil(got.PayOutContract)
+	suite.Nil(got.Total)
+}
+
+func (suite *SolutionClientTestSuite) TestGetSolutionCancellationChargesErrors() {
+	status, body := http.StatusConflict, `{"message": "A cancellation of the solution is in progress"}`
+	suite.mux.HandleFunc(testSolutionPath+"/cancellation_charges", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		fmt.Fprint(w, body)
+	})
+
+	_, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	var apiErr *ErrorResponse
+	suite.Require().True(errors.As(err, &apiErr))
+	suite.Equal(http.StatusConflict, apiErr.Response.StatusCode)
+
+	status, body = http.StatusOK, `{"message": "ok", "data": null}`
+	_, err = suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+	suite.ErrorIs(err, ErrSolutionResponseEmpty)
+
+	_, err = suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, "")
+	suite.ErrorIs(err, ErrSolutionUIDRequired)
+}
+
+// A company without pricing visibility gets a price with no rates, and a Solution the API cannot price gets none.
+func (suite *SolutionClientTestSuite) TestGetSolutionBillableWithoutRates() {
+	body := `{"currency": "USD"}`
+	suite.mux.HandleFunc(testSolutionPath+"/billable", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"data": {"contractTermMonths": 12, "price": %s}}`, body)
+	})
+
+	got, err := suite.client.SolutionService.GetSolutionBillable(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Equal(&SolutionPrice{Currency: "USD"}, got.Price)
+
+	body = `null`
+	got, err = suite.client.SolutionService.GetSolutionBillable(suite.ctx, testSolutionUID)
+	suite.NoError(err)
+	suite.Nil(got.Price)
+}
+
+func (suite *SolutionClientTestSuite) TestListSolutions() {
+	var queries []string
+	suite.mux.HandleFunc("/v1/solutions", func(w http.ResponseWriter, r *http.Request) {
+		suite.Equal(http.MethodGet, r.Method)
+		queries = append(queries, r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{
+			"message": "Solutions retrieved successfully",
+			"terms": "terms",
+			"data": [
+				{
+					"uid": %q,
+					"type": "DCI",
+					"name": "My DCI",
+					"active": true,
+					"locked": true,
+					"serviceLevelReference": "SL-001",
+					"projectUid": "proj-uid",
+					"contractTermMonths": 12,
+					"memberServiceUids": ["a-end-uid", "b-end-uid", "vxc-uid"]
+				},
+				{"uid": "other-uid", "type": "DCI", "name": "Old DCI", "active": false, "locked": false, "memberServiceUids": []}
+			]
+		}`, testSolutionUID)
+	})
+
+	got, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+	suite.NoError(err)
+	suite.Equal([]*SolutionSummary{
+		{
+			UID:                   testSolutionUID,
+			Type:                  SolutionTypeDCI,
+			Name:                  "My DCI",
+			Active:                true,
+			Locked:                true,
+			ServiceLevelReference: "SL-001",
+			ProjectUID:            "proj-uid",
+			ContractTermMonths:    12,
+			MemberServiceUIDs:     []string{"a-end-uid", "b-end-uid", "vxc-uid"},
+		},
+		{UID: "other-uid", Type: SolutionTypeDCI, Name: "Old DCI", MemberServiceUIDs: []string{}},
+	}, got)
+
+	_, err = suite.client.SolutionService.ListSolutions(suite.ctx, &ListSolutionsRequest{})
+	suite.NoError(err)
+	_, err = suite.client.SolutionService.ListSolutions(suite.ctx, &ListSolutionsRequest{IncludeInactive: true})
+	suite.NoError(err)
+	suite.Equal([]string{"", "", "includeInactive=true"}, queries)
+}
+
+// A company with no Solutions gets an empty list, not an error.
+func (suite *SolutionClientTestSuite) TestListSolutionsNone() {
+	suite.mux.HandleFunc("/v1/solutions", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"message": "ok", "data": []}`)
+	})
+
+	got, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+	suite.NoError(err)
+	suite.NotNil(got)
+	suite.Empty(got)
+}
+
+func (suite *SolutionClientTestSuite) TestListSolutionsEmptyResponse() {
+	body := `{"message": "ok", "data": null}`
+	suite.mux.HandleFunc("/v1/solutions", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, body)
+	})
+
+	_, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+	suite.ErrorIs(err, ErrSolutionResponseEmpty)
+
+	body = `{"message": "ok"}`
+	_, err = suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+	suite.ErrorIs(err, ErrSolutionResponseEmpty)
+}
+
+func (suite *SolutionClientTestSuite) TestListSolutionsAPIError() {
+	suite.mux.HandleFunc("/v1/solutions", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		fmt.Fprint(w, `{"message": "The requested endpoint is not found."}`)
+	})
+
+	_, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+	var apiErr *ErrorResponse
+	suite.Require().True(errors.As(err, &apiErr))
+	suite.Equal(http.StatusNotFound, apiErr.Response.StatusCode)
+}
+
+// The API answers a lock or an unlock with 204 and no body.
+// A response body that is not valid JSON gives a decode error that names the method.
+func (suite *SolutionClientTestSuite) TestSolutionDecodeErrors() {
+	tests := []struct {
+		name string
+		path string
+		call func() error
+	}{
+		{
+			name: "ListSolutions",
+			path: "/v1/solutions",
+			call: func() error {
+				_, err := suite.client.SolutionService.ListSolutions(suite.ctx, nil)
+				return err
+			},
+		},
+		{
+			name: "GetSolution",
+			path: testSolutionPath,
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolution(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+		{
+			name: "GetSolutionBillable",
+			path: testSolutionPath + "/billable",
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolutionBillable(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+		{
+			name: "GetSolutionCancellationCharges",
+			path: testSolutionPath + "/cancellation_charges",
+			call: func() error {
+				_, err := suite.client.SolutionService.GetSolutionCancellationCharges(suite.ctx, testSolutionUID)
+				return err
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			// An empty gotMethod means that no request reached the path.
+			var gotMethod string
+			suite.mux.HandleFunc(tt.path, func(w http.ResponseWriter, r *http.Request) {
+				gotMethod = r.Method
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, `{"data": `)
+			})
+
+			err := tt.call()
+			suite.Equal(http.MethodGet, gotMethod, "expected a GET request to %s", tt.path)
+			suite.Require().Error(err)
+			suite.ErrorContains(err, "failed to decode "+tt.name+" response")
+			suite.ErrorIs(err, io.ErrUnexpectedEOF)
+
+			var apiErr *ErrorResponse
+			suite.NotErrorAs(err, &apiErr, "a decode error is not an API error")
+		})
+	}
+}
+
+// BuyDCI returns the JSON error as it is when the order response is not valid JSON.
+func (suite *SolutionClientTestSuite) TestBuyDCIDecodeError() {
+	// An empty gotMethod means that no request reached the path.
+	var gotMethod string
+	suite.mux.HandleFunc("/v4/networkdesign/buy", func(w http.ResponseWriter, r *http.Request) {
+		gotMethod = r.Method
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"data": invalid}`)
+	})
+
+	resp, err := suite.client.SolutionService.BuyDCI(suite.ctx, &BuyDCIRequest{
+		Name: "My DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: 1000, Term: 12,
+	})
+	suite.Equal(http.MethodPost, gotMethod)
+	suite.Nil(resp)
+	suite.Require().Error(err)
+
+	var syntaxErr *json.SyntaxError
+	suite.ErrorAs(err, &syntaxErr)
+
+	var apiErr *ErrorResponse
+	suite.NotErrorAs(err, &apiErr, "a decode error is not an API error")
+}
+
+func (suite *SolutionClientTestSuite) TestLockAndUnlockSolution() {
+	var methods []string
+	suite.mux.HandleFunc(testSolutionPath+"/lock", func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		body, err := io.ReadAll(r.Body)
+		suite.NoError(err)
+		suite.Empty(body)
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	suite.NoError(suite.client.SolutionService.LockSolution(suite.ctx, testSolutionUID))
+	suite.NoError(suite.client.SolutionService.UnlockSolution(suite.ctx, testSolutionUID))
+	suite.Equal([]string{http.MethodPost, http.MethodDelete}, methods)
+}
+
+func (suite *SolutionClientTestSuite) TestLockSolutionAPIError() {
+	suite.mux.HandleFunc(testSolutionPath+"/lock", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"message": "Insufficient privileges"}`)
+	})
+
+	for _, call := range []func(context.Context, string) error{
+		suite.client.SolutionService.LockSolution,
+		suite.client.SolutionService.UnlockSolution,
+	} {
+		var apiErr *ErrorResponse
+		suite.Require().True(errors.As(call(suite.ctx, testSolutionUID), &apiErr))
+		suite.Equal(http.StatusForbidden, apiErr.Response.StatusCode)
+	}
 }
 
 func (suite *SolutionClientTestSuite) TestSolutionUIDRequired() {
@@ -358,6 +697,9 @@ func (suite *SolutionClientTestSuite) TestSolutionUIDRequired() {
 
 	err = suite.client.SolutionService.CancelSolution(ctx, &CancelSolutionRequest{})
 	suite.ErrorIs(err, ErrSolutionUIDRequired)
+
+	suite.ErrorIs(suite.client.SolutionService.LockSolution(ctx, ""), ErrSolutionUIDRequired)
+	suite.ErrorIs(suite.client.SolutionService.UnlockSolution(ctx, ""), ErrSolutionUIDRequired)
 }
 
 // Both fields must be on the wire. An empty reference is sent as "", which the API takes to clear it.

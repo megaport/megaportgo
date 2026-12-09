@@ -16,14 +16,22 @@ import (
 type SolutionService interface {
 	// BuyDCI buys a DCI: a Port at each end and a VXC between them, placed as one order.
 	BuyDCI(ctx context.Context, req *BuyDCIRequest) (*BuyDCIResponse, error)
+	// ListSolutions lists the Solutions of the caller's company.
+	ListSolutions(ctx context.Context, req *ListSolutionsRequest) ([]*SolutionSummary, error)
 	// GetSolution gets a Solution and its member services.
 	GetSolution(ctx context.Context, solutionUID string) (*Solution, error)
-	// GetSolutionBillable gets a Solution's current term and auto-renew setting.
+	// GetSolutionBillable gets a Solution's current term, auto-renew setting, and price.
 	GetSolutionBillable(ctx context.Context, solutionUID string) (*SolutionBillable, error)
 	// UpdateSolution changes a Solution's name and service level reference.
 	UpdateSolution(ctx context.Context, req *UpdateSolutionRequest) error
 	// CancelSolution cancels a Solution now, with every member service.
 	CancelSolution(ctx context.Context, req *CancelSolutionRequest) error
+	// GetSolutionCancellationCharges gets the early termination fee that CancelSolution would charge now.
+	GetSolutionCancellationCharges(ctx context.Context, solutionUID string) (*SolutionCancellationCharges, error)
+	// LockSolution locks a Solution, so it cannot be changed or cancelled until it is unlocked.
+	LockSolution(ctx context.Context, solutionUID string) error
+	// UnlockSolution unlocks a Solution.
+	UnlockSolution(ctx context.Context, solutionUID string) error
 }
 
 // NewSolutionService creates a new instance of the Solution Service.
@@ -137,6 +145,37 @@ func createDCIOrder(req *BuyDCIRequest, solutionRef string) []dciPortOrder {
 	return []dciPortOrder{aEndPort, bEndPort}
 }
 
+// ListSolutions lists the Solutions of the caller's company using GET /v1/solutions. A nil request lists the
+// active Solutions. The API leaves out a Solution whose type the company cannot order. A company with no
+// Solutions gets an empty list; a response with no data list is ErrSolutionResponseEmpty.
+func (svc *SolutionServiceOp) ListSolutions(ctx context.Context, req *ListSolutionsRequest) ([]*SolutionSummary, error) {
+	listURL := svc.Client.BaseURL.JoinPath("/v1/solutions")
+	if req != nil && req.IncludeInactive {
+		listURL.RawQuery = url.Values{"includeInactive": {"true"}}.Encode()
+	}
+
+	clientReq, err := svc.Client.NewRequest(ctx, http.MethodGet, listURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := svc.Client.Do(ctx, clientReq, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+
+	resp := solutionListAPIResponse{}
+	if err = json.NewDecoder(response.Body).Decode(&resp); err != nil {
+		return nil, fmt.Errorf("failed to decode ListSolutions response: %w", err)
+	}
+	if resp.Data == nil {
+		return nil, ErrSolutionResponseEmpty
+	}
+
+	return resp.Data, nil
+}
+
 // GetSolution gets a Solution and its member services using GET /v1/solutions/{uid}.
 func (svc *SolutionServiceOp) GetSolution(ctx context.Context, solutionUID string) (*Solution, error) {
 	if solutionUID == "" {
@@ -165,7 +204,8 @@ func (svc *SolutionServiceOp) GetSolution(ctx context.Context, solutionUID strin
 	return resp.Data, nil
 }
 
-// GetSolutionBillable gets a Solution's current term using GET /v1/solutions/{uid}/billable.
+// GetSolutionBillable gets a Solution's current term, auto-renew setting, and price using
+// GET /v1/solutions/{uid}/billable.
 // Before billing starts, the term and auto-renew setting are as ordered and the term dates are nil.
 func (svc *SolutionServiceOp) GetSolutionBillable(ctx context.Context, solutionUID string) (*SolutionBillable, error) {
 	if solutionUID == "" {
@@ -226,6 +266,60 @@ func (svc *SolutionServiceOp) CancelSolution(ctx context.Context, req *CancelSol
 	}
 
 	clientReq, err := svc.Client.NewRequest(ctx, http.MethodPost, svc.solutionURL(req.SolutionUID, "cancel"), req)
+	if err != nil {
+		return err
+	}
+
+	return svc.Client.doDiscard(ctx, clientReq)
+}
+
+// GetSolutionCancellationCharges gets the early termination fee that a cancel of the Solution would charge now,
+// using GET /v1/solutions/{uid}/cancellation_charges. It does not cancel the Solution. The API refuses the request
+// for a Solution that is already inactive. It answers 409 once a cancellation has charged its fee but not finished.
+func (svc *SolutionServiceOp) GetSolutionCancellationCharges(ctx context.Context, solutionUID string) (*SolutionCancellationCharges, error) {
+	if solutionUID == "" {
+		return nil, ErrSolutionUIDRequired
+	}
+
+	req, err := svc.Client.NewRequest(ctx, http.MethodGet, svc.solutionURL(solutionUID, "cancellation_charges"), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := svc.Client.Do(ctx, req, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+
+	resp := solutionCancellationChargesAPIResponse{}
+	if err = json.NewDecoder(response.Body).Decode(&resp); err != nil {
+		return nil, fmt.Errorf("failed to decode GetSolutionCancellationCharges response: %w", err)
+	}
+	if resp.Data == nil {
+		return nil, ErrSolutionResponseEmpty
+	}
+
+	return resp.Data, nil
+}
+
+// LockSolution locks a Solution using POST /v1/solutions/{uid}/lock. While a Solution is locked, the API refuses
+// to update or cancel it. Locking a Solution that is already locked succeeds.
+func (svc *SolutionServiceOp) LockSolution(ctx context.Context, solutionUID string) error {
+	return svc.setSolutionLock(ctx, solutionUID, http.MethodPost)
+}
+
+// UnlockSolution unlocks a Solution using DELETE /v1/solutions/{uid}/lock.
+func (svc *SolutionServiceOp) UnlockSolution(ctx context.Context, solutionUID string) error {
+	return svc.setSolutionLock(ctx, solutionUID, http.MethodDelete)
+}
+
+func (svc *SolutionServiceOp) setSolutionLock(ctx context.Context, solutionUID, method string) error {
+	if solutionUID == "" {
+		return ErrSolutionUIDRequired
+	}
+
+	clientReq, err := svc.Client.NewRequest(ctx, method, svc.solutionURL(solutionUID, "lock"), nil)
 	if err != nil {
 		return err
 	}
