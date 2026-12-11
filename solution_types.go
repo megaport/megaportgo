@@ -130,12 +130,15 @@ type SolutionCancellationCharges struct {
 }
 
 // BuyDCIRequest represents a request to buy a DCI: a Port at each end and a VXC between them, placed as one order.
-// The API accepts a Term of 12, 24, 36, 48 or 60 months. Both Ports and the VXC take the same PortSpeed, Term and AutoRenewTerm.
+// The API accepts a Term of 12, 24, 36, 48 or 60 months. Both Ports and the VXC take the same Term and AutoRenewTerm.
+// The speed of a DCI is the rate limit of its VXC, so the Ports can be larger than the DCI speed: a 25000 Mbps DCI
+// rides on 100000 Mbps Ports.
 type BuyDCIRequest struct {
 	Name                  string // The name of the DCI. Each member service is ordered with this name.
 	AEndLocationID        int
 	BEndLocationID        int
-	PortSpeed             int // The speed of both Ports and of the VXC, in Mbps.
+	PortSpeed             int // The speed of both Ports, in Mbps.
+	RateLimit             int // The speed of the DCI, in Mbps: the rate limit of the VXC. Zero takes PortSpeed.
 	Term                  int
 	AutoRenewTerm         bool
 	ServiceLevelReference string

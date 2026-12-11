@@ -169,6 +169,41 @@ func (suite *SolutionClientTestSuite) TestBuyDCINoServiceLevelReference() {
 	suite.Equal(false, got.NetworkDesign[0]["autoRenewTerm"])
 }
 
+// The speed of a DCI is the rate limit of its VXC. Both Ports take PortSpeed.
+func (suite *SolutionClientTestSuite) TestBuyDCIRateLimit() {
+	tests := []struct {
+		name            string
+		portSpeed       int
+		rateLimit       int
+		expectRateLimit int
+	}{
+		{name: "zero rate limit takes the Port speed", portSpeed: 10000, rateLimit: 0, expectRateLimit: 10000},
+		{name: "rate limit equal to the Port speed", portSpeed: 100000, rateLimit: 100000, expectRateLimit: 100000},
+		{name: "rate limit that is not a Port speed rides on larger Ports", portSpeed: 100000, rateLimit: 25000, expectRateLimit: 25000},
+		{name: "rate limit below the smallest shared Port speed", portSpeed: 10000, rateLimit: 1000, expectRateLimit: 1000},
+	}
+
+	got := suite.handleDCIBuy()
+
+	for _, tt := range tests {
+		suite.Run(tt.name, func() {
+			_, err := suite.client.SolutionService.BuyDCI(suite.ctx, &BuyDCIRequest{
+				Name: "DCI", AEndLocationID: 143, BEndLocationID: 145, PortSpeed: tt.portSpeed, RateLimit: tt.rateLimit, Term: 12,
+			})
+			suite.Require().NoError(err)
+			suite.Require().Len(got.NetworkDesign, 2)
+			suite.Equal(float64(tt.portSpeed), got.NetworkDesign[0]["portSpeed"])
+			suite.Equal(float64(tt.portSpeed), got.NetworkDesign[1]["portSpeed"])
+			vxcs, ok := got.NetworkDesign[0]["associatedVxcs"].([]any)
+			suite.Require().True(ok)
+			suite.Require().Len(vxcs, 1)
+			vxc, ok := vxcs[0].(map[string]any)
+			suite.Require().True(ok)
+			suite.Equal(float64(tt.expectRateLimit), vxc["rateLimit"])
+		})
+	}
+}
+
 // Each Port takes the diversity zone of its own end.
 func (suite *SolutionClientTestSuite) TestBuyDCIBEndDiversityZone() {
 	got := suite.handleDCIBuy()
