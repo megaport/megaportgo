@@ -2,7 +2,7 @@ module github.com/megaport/megaportgo
 
 go 1.21
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/google/uuid v1.6.0
