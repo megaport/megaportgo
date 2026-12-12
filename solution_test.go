@@ -181,6 +181,9 @@ func (suite *SolutionClientTestSuite) TestBuyDCIRateLimit() {
 		{name: "rate limit equal to the Port speed", portSpeed: 100000, rateLimit: 100000, expectRateLimit: 100000},
 		{name: "rate limit that is not a Port speed rides on larger Ports", portSpeed: 100000, rateLimit: 25000, expectRateLimit: 25000},
 		{name: "rate limit below the smallest shared Port speed", portSpeed: 10000, rateLimit: 1000, expectRateLimit: 1000},
+		// The API refuses this order. The SDK does not clamp the rate limit and
+		// does not raise the Port speed, so the caller gets the error of the API.
+		{name: "rate limit above the Port speed is sent as it is", portSpeed: 1000, rateLimit: 10000, expectRateLimit: 10000},
 	}
 
 	got := suite.handleDCIBuy()

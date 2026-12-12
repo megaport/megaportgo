@@ -138,7 +138,7 @@ type BuyDCIRequest struct {
 	AEndLocationID        int
 	BEndLocationID        int
 	PortSpeed             int // The speed of both Ports, in Mbps.
-	RateLimit             int // The speed of the DCI, in Mbps: the rate limit of the VXC. Zero takes PortSpeed.
+	RateLimit             int // The speed of the DCI, in Mbps: the rate limit of the VXC. Zero takes PortSpeed. Must not be above PortSpeed: the API refuses a VXC that is faster than its Ports.
 	Term                  int
 	AutoRenewTerm         bool
 	ServiceLevelReference string
