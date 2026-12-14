@@ -126,13 +126,19 @@ func createDCIOrder(req *BuyDCIRequest, solutionRef string) []dciPortOrder {
 		}
 	}
 
+	// The speed of the DCI is the rate limit of the VXC. Without one, the DCI takes the speed of its Ports.
+	rateLimit := req.RateLimit
+	if rateLimit == 0 {
+		rateLimit = req.PortSpeed
+	}
+
 	aEndPort := port(aEndPortUID, req.AEndLocationID, req.AEndDiversityZone)
 	aEndPort.AssociatedVXCs = []dciVXCOrder{{
 		ProductUID:         vxcUID,
 		Name:               req.Name,
 		ProductType:        "VXC",
 		ProvisioningStatus: STATUS_DESIGN,
-		RateLimit:          req.PortSpeed,
+		RateLimit:          rateLimit,
 		Term:               req.Term,
 		AutoRenewTerm:      req.AutoRenewTerm,
 		ConnectType:        "DEFAULT",
