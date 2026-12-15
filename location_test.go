@@ -1020,6 +1020,78 @@ func (suite *LocationV3ClientTestSuite) TestLocationV3HelperMethods() {
 	suite.Equal("", locationWithoutMCR.GetCrossConnectType())
 }
 
+// TestLocationV3NoneDiversityZone checks that the "none" diversity zone is
+// decoded from the v3 API and that every helper reads it alongside red/blue.
+func (suite *LocationV3ClientTestSuite) TestLocationV3NoneDiversityZone() {
+	ctx := context.Background()
+	locSvc := suite.client.LocationService
+
+	// Location 1 sells Ports only in the none zone. Location 2 has a 400G Port
+	// speed in none on top of its red/blue speeds, plus MCR/MVE/NAT capacity
+	// in none.
+	jblob := `{
+    "message": "List public locations",
+    "data": [
+        {
+            "id": 1,
+            "name": "None Only",
+            "status": "Active",
+            "diversityZones": {
+                "none": { "megaportSpeedMbps": [1000, 10000], "mveAvailable": false }
+            }
+        },
+        {
+            "id": 2,
+            "name": "Mixed",
+            "status": "Active",
+            "diversityZones": {
+                "red":  { "megaportSpeedMbps": [1000, 10000, 100000], "mcrSpeedMbps": [1000], "mveAvailable": false, "mveMaxCpuCoreCount": 4 },
+                "blue": { "megaportSpeedMbps": [1000, 10000, 100000], "mveAvailable": false },
+                "none": { "megaportSpeedMbps": [400000], "mcrSpeedMbps": [5000], "natGatewaySpeedMbps": [1000], "mveAvailable": true, "mveMaxCpuCoreCount": 32 }
+            }
+        }
+    ]
+}`
+	suite.mux.HandleFunc("/v3/locations", func(w http.ResponseWriter, r *http.Request) {
+		suite.testMethod(r, http.MethodGet)
+		fmt.Fprint(w, jblob)
+	})
+
+	locs, err := locSvc.ListLocationsV3(ctx)
+	suite.NoError(err)
+	suite.Require().Len(locs, 2)
+
+	noneOnly, mixed := locs[0], locs[1]
+
+	// Decoding
+	suite.Nil(noneOnly.DiversityZones.Red)
+	suite.Nil(noneOnly.DiversityZones.Blue)
+	suite.Require().NotNil(noneOnly.DiversityZones.None)
+	suite.Equal([]int{1000, 10000}, noneOnly.DiversityZones.None.MegaportSpeedMbps)
+
+	// None-only location
+	suite.Equal([]int{1000, 10000}, noneOnly.GetMegaportSpeeds())
+	suite.True(noneOnly.IsOrderable(LocationProductPort))
+	suite.False(noneOnly.HasMCRSupport())
+	suite.False(noneOnly.HasMVESupport())
+	suite.Nil(noneOnly.GetMVEMaxCpuCores())
+	suite.Equal([]int{1000, 10000}, noneOnly.ToLegacyLocation().Products.Megaport)
+
+	// Mixed location: none-zone capacity is merged with red/blue.
+	suite.Equal([]int{1000, 10000, 100000, 400000}, mixed.GetMegaportSpeeds())
+	suite.Equal([]int{1000, 5000}, mixed.GetMCRSpeeds())
+	suite.True(mixed.HasMCRSupport())
+	suite.True(mixed.HasMVESupport())
+	suite.Equal(intPtr(32), mixed.GetMVEMaxCpuCores())
+	suite.True(mixed.HasNATGatewaySupport())
+	suite.True(mixed.SupportsNATGatewaySpeed(1000))
+	suite.True(mixed.IsOrderable(LocationProductNATGateway))
+	suite.Equal(
+		[]*LocationV3{mixed},
+		locSvc.FilterLocationsByNATGatewaySpeedV3(ctx, 1000, locs),
+	)
+}
+
 // Helper functions for creating pointers
 func stringPtr(s string) *string {
 	return &s
