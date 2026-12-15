@@ -156,10 +156,6 @@ type LocationV3DataCentre struct {
 }
 
 // LocationV3DiversityZones represents the diversity zones and product availability in v3 API.
-//
-// None holds capacity that is not assigned to a red or blue zone. Some
-// locations sell products only there, so the LocationV3 helpers read it
-// alongside Red and Blue.
 type LocationV3DiversityZones struct {
 	Red  *LocationV3DiversityZone `json:"red,omitempty"`
 	Blue *LocationV3DiversityZone `json:"blue,omitempty"`
