@@ -1020,6 +1020,114 @@ func (suite *LocationV3ClientTestSuite) TestLocationV3HelperMethods() {
 	suite.Equal("", locationWithoutMCR.GetCrossConnectType())
 }
 
+// TestLocationV3DiversityZones decodes each diversity zone (red, blue, none)
+// from the v3 API and checks that every helper reads it, alone and together.
+func (suite *LocationV3ClientTestSuite) TestLocationV3DiversityZones() {
+	ctx := context.Background()
+	locSvc := suite.client.LocationService
+
+	jblob := `{
+    "message": "List public locations",
+    "data": [
+        {
+            "id": 1, "name": "Red Only", "status": "Active",
+            "diversityZones": {
+                "red": { "megaportSpeedMbps": [1000, 10000], "mcrSpeedMbps": [1000], "natGatewaySpeedMbps": [1000], "mveAvailable": true, "mveMaxCpuCoreCount": 4 }
+            }
+        },
+        {
+            "id": 2, "name": "Blue Only", "status": "Active",
+            "diversityZones": {
+                "blue": { "megaportSpeedMbps": [1000, 10000], "mcrSpeedMbps": [1000], "natGatewaySpeedMbps": [1000], "mveAvailable": true, "mveMaxCpuCoreCount": 4 }
+            }
+        },
+        {
+            "id": 3, "name": "None Only", "status": "Active",
+            "diversityZones": {
+                "none": { "megaportSpeedMbps": [1000, 10000], "mcrSpeedMbps": [1000], "natGatewaySpeedMbps": [1000], "mveAvailable": true, "mveMaxCpuCoreCount": 4 }
+            }
+        },
+        {
+            "id": 4, "name": "All Zones", "status": "Active",
+            "diversityZones": {
+                "red":  { "megaportSpeedMbps": [1000, 10000], "mcrSpeedMbps": [1000], "mveAvailable": false, "mveMaxCpuCoreCount": 4 },
+                "blue": { "megaportSpeedMbps": [10000, 100000], "mcrSpeedMbps": [2500], "mveAvailable": false, "mveMaxCpuCoreCount": 8 },
+                "none": { "megaportSpeedMbps": [400000], "mcrSpeedMbps": [5000], "natGatewaySpeedMbps": [1000], "mveAvailable": true, "mveMaxCpuCoreCount": 32 }
+            }
+        },
+        {
+            "id": 5, "name": "No Zones", "status": "Active",
+            "diversityZones": {}
+        }
+    ]
+}`
+	suite.mux.HandleFunc("/v3/locations", func(w http.ResponseWriter, r *http.Request) {
+		suite.testMethod(r, http.MethodGet)
+		fmt.Fprint(w, jblob)
+	})
+
+	locs, err := locSvc.ListLocationsV3(ctx)
+	suite.Require().NoError(err)
+	suite.Require().Len(locs, 5)
+
+	// Decoding: each location has only the zones in its payload.
+	zonesOf := func(l *LocationV3) (red, blue, none bool) {
+		z := l.DiversityZones
+		return z.Red != nil, z.Blue != nil, z.None != nil
+	}
+	for _, tc := range []struct {
+		loc             *LocationV3
+		red, blue, none bool
+	}{
+		{locs[0], true, false, false},
+		{locs[1], false, true, false},
+		{locs[2], false, false, true},
+		{locs[3], true, true, true},
+		{locs[4], false, false, false},
+	} {
+		red, blue, none := zonesOf(tc.loc)
+		suite.Equal([3]bool{tc.red, tc.blue, tc.none}, [3]bool{red, blue, none}, tc.loc.Name)
+	}
+
+	// The same capacity in any single zone gives the same helper results.
+	for _, loc := range locs[:3] {
+		suite.Run(loc.Name, func() {
+			suite.Equal([]int{1000, 10000}, loc.GetMegaportSpeeds())
+			suite.True(loc.IsOrderable(LocationProductPort))
+			suite.Equal([]int{1000}, loc.GetMCRSpeeds())
+			suite.True(loc.HasMCRSupport())
+			suite.True(loc.HasMVESupport())
+			suite.Equal(intPtr(4), loc.GetMVEMaxCpuCores())
+			suite.Equal([]int{1000}, loc.GetNATGatewaySpeeds())
+			suite.True(loc.HasNATGatewaySupport())
+			suite.True(loc.SupportsNATGatewaySpeed(1000))
+			suite.Equal([]int{1000, 10000}, loc.ToLegacyLocation().Products.Megaport)
+		})
+	}
+
+	// All zones: capacity is merged in red, blue, none order without duplicates,
+	// and the product availability can come from any one zone.
+	all := locs[3]
+	suite.Equal([]int{1000, 10000, 100000, 400000}, all.GetMegaportSpeeds())
+	suite.Equal([]int{1000, 2500, 5000}, all.GetMCRSpeeds())
+	suite.True(all.HasMVESupport())
+	suite.Equal(intPtr(32), all.GetMVEMaxCpuCores())
+	suite.Equal([]int{1000}, all.GetNATGatewaySpeeds())
+
+	// No zones: nothing is available.
+	empty := locs[4]
+	suite.Empty(empty.GetMegaportSpeeds())
+	suite.False(empty.IsOrderable(LocationProductPort))
+	suite.False(empty.HasMCRSupport())
+	suite.False(empty.HasMVESupport())
+	suite.Nil(empty.GetMVEMaxCpuCores())
+	suite.False(empty.HasNATGatewaySupport())
+
+	// Filters see capacity in every zone.
+	suite.Equal(locs[:4], locSvc.FilterLocationsByNATGatewaySpeedV3(ctx, 1000, locs))
+	suite.Equal(locs[:4], locSvc.FilterLocationsByMcrAvailabilityV3(ctx, true, locs))
+}
+
 // Helper functions for creating pointers
 func stringPtr(s string) *string {
 	return &s

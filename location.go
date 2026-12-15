@@ -155,10 +155,41 @@ type LocationV3DataCentre struct {
 	Name string `json:"name"`
 }
 
-// LocationV3DiversityZones represents the diversity zones and product availability in v3 API
+// LocationV3DiversityZones represents the diversity zones and product availability in v3 API.
 type LocationV3DiversityZones struct {
 	Red  *LocationV3DiversityZone `json:"red,omitempty"`
 	Blue *LocationV3DiversityZone `json:"blue,omitempty"`
+	None *LocationV3DiversityZone `json:"none,omitempty"`
+}
+
+// zones returns the non-nil diversity zones in red, blue, none order.
+func (z *LocationV3DiversityZones) zones() []*LocationV3DiversityZone {
+	if z == nil {
+		return nil
+	}
+	out := make([]*LocationV3DiversityZone, 0, 3)
+	for _, zone := range []*LocationV3DiversityZone{z.Red, z.Blue, z.None} {
+		if zone != nil {
+			out = append(out, zone)
+		}
+	}
+	return out
+}
+
+// uniqueSpeeds collects the speeds picked from each zone, dropping duplicates
+// and keeping first-seen order.
+func (z *LocationV3DiversityZones) uniqueSpeeds(pick func(*LocationV3DiversityZone) []int) []int {
+	seen := make(map[int]bool)
+	var unique []int
+	for _, zone := range z.zones() {
+		for _, s := range pick(zone) {
+			if !seen[s] {
+				seen[s] = true
+				unique = append(unique, s)
+			}
+		}
+	}
+	return unique
 }
 
 // LocationV3DiversityZone represents a single diversity zone with product availability
@@ -401,111 +432,34 @@ func (svc *LocationServiceOp) FilterLocationsByNATGatewaySpeedV3(ctx context.Con
 // HELPER METHODS FOR LOCATIONV3
 // ==========================================
 
-// HasMCRSupport checks if the location supports MCR based on v3 diversity zones.
+// HasMCRSupport checks if the location supports MCR in any diversity zone
+// (red, blue or none).
 func (l *LocationV3) HasMCRSupport() bool {
-	if l.DiversityZones == nil {
-		return false
-	}
-
-	// Check if either red or blue zones have MCR support
-	if l.DiversityZones.Red != nil && len(l.DiversityZones.Red.McrSpeedMbps) > 0 {
-		return true
-	}
-	if l.DiversityZones.Blue != nil && len(l.DiversityZones.Blue.McrSpeedMbps) > 0 {
-		return true
-	}
-
-	return false
+	return len(l.GetMCRSpeeds()) > 0
 }
 
-// GetMCRSpeeds returns all available MCR speeds from both diversity zones.
+// GetMCRSpeeds returns the deduplicated MCR speeds across all diversity zones
+// (red, blue and none).
 func (l *LocationV3) GetMCRSpeeds() []int {
-	var allSpeeds []int
-
-	if l.DiversityZones != nil {
-		if l.DiversityZones.Red != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Red.McrSpeedMbps...)
-		}
-		if l.DiversityZones.Blue != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Blue.McrSpeedMbps...)
-		}
-	}
-
-	// Remove duplicates
-	speedMap := make(map[int]bool)
-	var uniqueSpeeds []int
-	for _, speed := range allSpeeds {
-		if !speedMap[speed] {
-			speedMap[speed] = true
-			uniqueSpeeds = append(uniqueSpeeds, speed)
-		}
-	}
-
-	return uniqueSpeeds
+	return l.DiversityZones.uniqueSpeeds(func(z *LocationV3DiversityZone) []int { return z.McrSpeedMbps })
 }
 
-// GetMegaportSpeeds returns all available Megaport speeds from both diversity zones.
+// GetMegaportSpeeds returns the deduplicated Port speeds across all diversity
+// zones (red, blue and none).
 func (l *LocationV3) GetMegaportSpeeds() []int {
-	var allSpeeds []int
-
-	if l.DiversityZones != nil {
-		if l.DiversityZones.Red != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Red.MegaportSpeedMbps...)
-		}
-		if l.DiversityZones.Blue != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Blue.MegaportSpeedMbps...)
-		}
-	}
-
-	// Remove duplicates
-	speedMap := make(map[int]bool)
-	var uniqueSpeeds []int
-	for _, speed := range allSpeeds {
-		if !speedMap[speed] {
-			speedMap[speed] = true
-			uniqueSpeeds = append(uniqueSpeeds, speed)
-		}
-	}
-
-	return uniqueSpeeds
+	return l.DiversityZones.uniqueSpeeds(func(z *LocationV3DiversityZone) []int { return z.MegaportSpeedMbps })
 }
 
 // HasNATGatewaySupport checks if the location supports NAT Gateway in any
-// diversity zone.
+// diversity zone (red, blue or none).
 func (l *LocationV3) HasNATGatewaySupport() bool {
-	if l.DiversityZones == nil {
-		return false
-	}
-	if l.DiversityZones.Red != nil && len(l.DiversityZones.Red.NATGatewaySpeedMbps) > 0 {
-		return true
-	}
-	if l.DiversityZones.Blue != nil && len(l.DiversityZones.Blue.NATGatewaySpeedMbps) > 0 {
-		return true
-	}
-	return false
+	return len(l.GetNATGatewaySpeeds()) > 0
 }
 
-// GetNATGatewaySpeeds returns the deduplicated list of NAT Gateway speeds
-// supported at this location across both diversity zones.
+// GetNATGatewaySpeeds returns the deduplicated NAT Gateway speeds across all
+// diversity zones (red, blue and none).
 func (l *LocationV3) GetNATGatewaySpeeds() []int {
-	var allSpeeds []int
-	if l.DiversityZones != nil {
-		if l.DiversityZones.Red != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Red.NATGatewaySpeedMbps...)
-		}
-		if l.DiversityZones.Blue != nil {
-			allSpeeds = append(allSpeeds, l.DiversityZones.Blue.NATGatewaySpeedMbps...)
-		}
-	}
-	seen := make(map[int]bool)
-	var unique []int
-	for _, s := range allSpeeds {
-		if !seen[s] {
-			seen[s] = true
-			unique = append(unique, s)
-		}
-	}
-	return unique
+	return l.DiversityZones.uniqueSpeeds(func(z *LocationV3DiversityZone) []int { return z.NATGatewaySpeedMbps })
 }
 
 // SupportsNATGatewaySpeed reports whether the location supports a NAT
@@ -519,47 +473,28 @@ func (l *LocationV3) SupportsNATGatewaySpeed(speedMbps int) bool {
 	return false
 }
 
-// HasMVESupport checks if the location supports MVE.
+// HasMVESupport checks if the location supports MVE in any diversity zone
+// (red, blue or none).
 func (l *LocationV3) HasMVESupport() bool {
-	if l.DiversityZones == nil {
-		return false
+	for _, zone := range l.DiversityZones.zones() {
+		if zone.MveAvailable {
+			return true
+		}
 	}
-
-	// Check if either red or blue zones have MVE support
-	if l.DiversityZones.Red != nil && l.DiversityZones.Red.MveAvailable {
-		return true
-	}
-	if l.DiversityZones.Blue != nil && l.DiversityZones.Blue.MveAvailable {
-		return true
-	}
-
 	return false
 }
 
-// GetMVEMaxCpuCores returns the maximum MVE CPU cores available across all zones.
+// GetMVEMaxCpuCores returns the maximum MVE CPU cores available across all
+// diversity zones (red, blue and none), or nil if no zone reports a value.
 func (l *LocationV3) GetMVEMaxCpuCores() *int {
-	var maxCores int
-	var hasValue bool
-
-	if l.DiversityZones != nil {
-		if l.DiversityZones.Red != nil && l.DiversityZones.Red.MveMaxCpuCoreCount != nil {
-			if !hasValue || *l.DiversityZones.Red.MveMaxCpuCoreCount > maxCores {
-				maxCores = *l.DiversityZones.Red.MveMaxCpuCoreCount
-				hasValue = true
-			}
-		}
-		if l.DiversityZones.Blue != nil && l.DiversityZones.Blue.MveMaxCpuCoreCount != nil {
-			if !hasValue || *l.DiversityZones.Blue.MveMaxCpuCoreCount > maxCores {
-				maxCores = *l.DiversityZones.Blue.MveMaxCpuCoreCount
-				hasValue = true
-			}
+	var maxCores *int
+	for _, zone := range l.DiversityZones.zones() {
+		if zone.MveMaxCpuCoreCount != nil && (maxCores == nil || *zone.MveMaxCpuCoreCount > *maxCores) {
+			v := *zone.MveMaxCpuCoreCount
+			maxCores = &v
 		}
 	}
-
-	if hasValue {
-		return &maxCores
-	}
-	return nil
+	return maxCores
 }
 
 // HasCrossConnectSupport checks if the location supports cross-connects.

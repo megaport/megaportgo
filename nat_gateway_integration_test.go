@@ -79,7 +79,6 @@ func (suite *NATGatewayIntegrationTestSuite) TestNATGatewayLifecycle() {
 		Config: NATGatewayNetworkConfig{
 			ASN:                64512,
 			BGPShutdownDefault: false,
-			DiversityZone:      "red",
 			SessionCount:       testSessionCount,
 		},
 		LocationID:  testLocation.ID,
@@ -132,7 +131,7 @@ func (suite *NATGatewayIntegrationTestSuite) TestNATGatewayLifecycle() {
 		Config: NATGatewayNetworkConfig{
 			ASN:                64512,
 			BGPShutdownDefault: true,
-			DiversityZone:      "red",
+			DiversityZone:      gw.Config.DiversityZone,
 			SessionCount:       testSessionCount,
 		},
 		LocationID:  testLocation.ID,
@@ -233,7 +232,6 @@ func (suite *NATGatewayIntegrationTestSuite) TestNATGatewayFullLifecycle() {
 		Config: NATGatewayNetworkConfig{
 			ASN:                64512,
 			BGPShutdownDefault: false,
-			DiversityZone:      "red",
 			SessionCount:       testSessionCount,
 		},
 		LocationID:  testLocation.ID,
