@@ -85,7 +85,6 @@ func provisionNATGatewayForTest(ctx context.Context, suite *NATGatewayIntegratio
 			Config: NATGatewayNetworkConfig{
 				ASN:                asn,
 				BGPShutdownDefault: false,
-				DiversityZone:      "red",
 				SessionCount:       testSessionCount,
 			},
 			LocationID:  loc.ID,
