@@ -1,7 +1,7 @@
 # Unreleased
 
 ## New Features
-- Add `MetroID` and `Storage` to `LocationV3`: the ID of the location's metro, and the object, block and file storage tiers sold there. `Tiers` is empty when the location does not sell that storage type.
+- Add `MetroID` and `Storage` to `LocationV3`: the ID of the location's metro, and the object, block and file storage tiers sold there, as `StorageTier` values. `Tiers` is empty when the location does not sell that storage type.
 - Add `None` to `LocationV3DiversityZones` for the `none` diversity zone that `GET /v3/locations` returns: capacity with no red or blue zone. Some locations sell Ports only there. The `LocationV3` helpers (`GetMegaportSpeeds`, `GetMCRSpeeds`, `HasMCRSupport`, `HasMVESupport`, `GetMVEMaxCpuCores`, `GetNATGatewaySpeeds`, `HasNATGatewaySupport`, `SupportsNATGatewaySpeed`) and `IsOrderable` now count it, so they can report capacity that is not in the red or blue zone. `none` appears only in responses; to order on it, leave the diversity zone empty.
 - Add `RateLimit` to `BuyDCIRequest`, the speed of the DCI: the rate limit of its VXC. `PortSpeed` is now the speed of the Ports only, so a DCI can ride on Ports that are larger than its speed, such as a 25000 Mbps DCI on 100000 Mbps Ports. A zero `RateLimit` takes `PortSpeed`, which keeps the earlier behavior.
 - Add `SolutionService.GetSolutionCancellationCharges`, which gets the early termination fee that a cancel of a Solution would charge now, with `GET /v1/solutions/{uid}/cancellation_charges`. It does not cancel the Solution. The amounts are nil for a company without pricing visibility. Code that implements `SolutionService`, such as a mock, needs the new method.

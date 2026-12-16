@@ -1140,7 +1140,7 @@ func (suite *LocationV3ClientTestSuite) TestLocationV3MetroAndStorage() {
             "storage": {
                 "file": { "tiers": [] },
                 "block": { "tiers": [] },
-                "object": { "tiers": ["standard"] }
+                "object": { "tiers": ["standard", "high_performance"] }
             }
         }
     ]
@@ -1156,9 +1156,9 @@ func (suite *LocationV3ClientTestSuite) TestLocationV3MetroAndStorage() {
 
 	suite.Equal(1, locs[0].MetroID)
 	suite.Equal(&LocationV3Storage{
-		Object: &LocationV3StorageTiers{Tiers: []string{"standard"}},
-		Block:  &LocationV3StorageTiers{Tiers: []string{}},
-		File:   &LocationV3StorageTiers{Tiers: []string{}},
+		Object: &LocationV3StorageTiers{Tiers: []StorageTier{StorageTierStandard, StorageTierHighPerformance}},
+		Block:  &LocationV3StorageTiers{Tiers: []StorageTier{}},
+		File:   &LocationV3StorageTiers{Tiers: []StorageTier{}},
 	}, locs[0].Storage)
 }
 

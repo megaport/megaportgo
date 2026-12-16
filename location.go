@@ -108,12 +108,13 @@ func NewLocationService(c *Client) *LocationServiceOp {
 
 // LocationV3 represents a location in the Megaport API v3.
 // This struct should be used for all new implementations.
+// MetroID is 0 when the API sends no metro ID.
 type LocationV3 struct {
 	// Core location identifiers (preserved from v2)
 	ID      int    `json:"id"`
 	Name    string `json:"name"`
 	Metro   string `json:"metro"`
-	MetroID int    `json:"metroId"` // 0 when the API sends no metro ID
+	MetroID int    `json:"metroId"`
 	Market  string `json:"market"`
 	Status  string `json:"status"`
 
@@ -221,10 +222,18 @@ type LocationV3Storage struct {
 	File   *LocationV3StorageTiers `json:"file,omitempty"`
 }
 
-// LocationV3StorageTiers lists the tiers of one storage type, such as "standard" or "high_performance".
+// StorageTier is a tier of a storage product.
+type StorageTier string
+
+const (
+	StorageTierStandard        StorageTier = "standard"
+	StorageTierHighPerformance StorageTier = "high_performance"
+)
+
+// LocationV3StorageTiers lists the tiers of one storage type.
 // Tiers is empty when the location does not sell that storage type.
 type LocationV3StorageTiers struct {
-	Tiers []string `json:"tiers"`
+	Tiers []StorageTier `json:"tiers"`
 }
 
 // locationResponse represents the response from the Megaport Locations API.
