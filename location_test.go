@@ -1128,6 +1128,40 @@ func (suite *LocationV3ClientTestSuite) TestLocationV3DiversityZones() {
 	suite.Equal(locs[:4], locSvc.FilterLocationsByMcrAvailabilityV3(ctx, true, locs))
 }
 
+// TestLocationV3MetroAndStorage decodes the metro ID and the storage tiers.
+func (suite *LocationV3ClientTestSuite) TestLocationV3MetroAndStorage() {
+	ctx := context.Background()
+
+	jblob := `{
+    "message": "List public locations",
+    "data": [
+        {
+            "id": 2, "name": "Equinix Sydney SY1", "metro": "Sydney", "metroId": 1, "market": "AU", "status": "Active",
+            "storage": {
+                "file": { "tiers": [] },
+                "block": { "tiers": [] },
+                "object": { "tiers": ["standard"] }
+            }
+        }
+    ]
+}`
+	suite.mux.HandleFunc("/v3/locations", func(w http.ResponseWriter, r *http.Request) {
+		suite.testMethod(r, http.MethodGet)
+		fmt.Fprint(w, jblob)
+	})
+
+	locs, err := suite.client.LocationService.ListLocationsV3(ctx)
+	suite.Require().NoError(err)
+	suite.Require().Len(locs, 1)
+
+	suite.Equal(1, locs[0].MetroID)
+	suite.Equal(&LocationV3Storage{
+		Object: &LocationV3StorageTiers{Tiers: []string{"standard"}},
+		Block:  &LocationV3StorageTiers{Tiers: []string{}},
+		File:   &LocationV3StorageTiers{Tiers: []string{}},
+	}, locs[0].Storage)
+}
+
 // Helper functions for creating pointers
 func stringPtr(s string) *string {
 	return &s
