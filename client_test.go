@@ -54,22 +54,22 @@ func (suite *ClientTestSuite) testURLParseError(err error) {
 	if err == nil {
 		suite.FailNow("Expected error to be returned")
 	}
-	if err, ok := err.(*url.Error); !ok || err.Op != "parse" {
-		suite.FailNowf("Expected URL parse error, got %+v", err.Error())
+	if urlErr, ok := err.(*url.Error); !ok || urlErr.Op != "parse" {
+		suite.FailNowf("Expected URL parse error", "got %+v", err)
 	}
 }
 
 // testClientDefaultBaseURL tests if the client's default base URL is set to the defaultBaseURL.
 func (suite *ClientTestSuite) testClientDefaultBaseURL(c *Client) {
 	if c.BaseURL == nil || c.BaseURL.String() != string(defaultBaseURL) {
-		suite.FailNowf("NewClient BaseURL = %v, expected %v", c.BaseURL.String(), defaultBaseURL)
+		suite.FailNowf("NewClient BaseURL mismatch", "NewClient BaseURL = %v, expected %v", c.BaseURL.String(), defaultBaseURL)
 	}
 }
 
 // testClientDefaultUserAgent tests if the client's default user agent is set to the userAgent.
 func (suite *ClientTestSuite) testClientDefaultUserAgent(c *Client) {
 	if c.UserAgent != userAgent {
-		suite.FailNowf("NewClient UserAgent = %v, expected %v", c.UserAgent, userAgent)
+		suite.FailNowf("NewClient UserAgent mismatch", "NewClient UserAgent = %v, expected %v", c.UserAgent, userAgent)
 	}
 }
 
@@ -90,7 +90,7 @@ func (suite *ClientTestSuite) TestNew() {
 	c, err := New(nil)
 
 	if err != nil {
-		suite.FailNowf("New(): %v", err.Error())
+		suite.FailNowf("unexpected error", "New(): %v", err.Error())
 	}
 	suite.testClientDefaults(c)
 }
@@ -142,18 +142,18 @@ func (suite *ClientTestSuite) TestNewRequest_get() {
 
 	// test relative URL was expanded
 	if req.URL.String() != outURL {
-		suite.FailNowf("NewRequest(%v) URL = %v, expected %v", inURL, req.URL, outURL)
+		suite.FailNowf("NewRequest URL mismatch", "NewRequest(%v) URL = %v, expected %v", inURL, req.URL, outURL)
 	}
 
 	// test the content-type header is not set
 	if contentType := req.Header.Get("Content-Type"); contentType != "" {
-		suite.FailNowf("NewRequest() Content-Type = %v, expected empty string", contentType)
+		suite.FailNowf("NewRequest Content-Type mismatch", "NewRequest() Content-Type = %v, expected empty string", contentType)
 	}
 
 	// test default user-agent is attached to the request
 	userAgent := req.Header.Get("User-Agent")
 	if c.UserAgent != userAgent {
-		suite.FailNowf("NewRequest() User-Agent = %v, expected %v", userAgent, c.UserAgent)
+		suite.FailNowf("NewRequest User-Agent mismatch", "NewRequest() User-Agent = %v, expected %v", userAgent, c.UserAgent)
 	}
 }
 
@@ -170,14 +170,14 @@ func (suite *ClientTestSuite) TestNewRequest_withCustomUserAgent() {
 	c, err := New(nil, WithUserAgent(ua))
 
 	if err != nil {
-		suite.FailNowf("New() unexpected error: %v", err.Error())
+		suite.FailNowf("unexpected error", "New() unexpected error: %v", err.Error())
 	}
 
 	req, _ := c.NewRequest(ctx, http.MethodGet, "/foo", nil)
 
 	expected := fmt.Sprintf("%s %s", ua, userAgent)
 	if got := req.Header.Get("User-Agent"); got != expected {
-		suite.FailNowf("New() UserAgent = %s; expected %s", got, expected)
+		suite.FailNowf("UserAgent mismatch", "New() UserAgent = %s; expected %s", got, expected)
 	}
 }
 
@@ -196,9 +196,7 @@ func (suite *ClientTestSuite) TestNewRequest_withResponseLogging() {
 	suite.client.BaseURL = url
 
 	suite.mux.HandleFunc("/a", func(w http.ResponseWriter, r *http.Request) {
-		if m := http.MethodGet; m != r.Method {
-			suite.FailNowf("Incorrect request method", "Request method = %v, expected %v", r.Method, m)
-		}
+		suite.testMethod(r, http.MethodGet)
 		fmt.Fprint(w, `{"A":"a"}`)
 	})
 
@@ -227,16 +225,16 @@ func (suite *ClientTestSuite) TestNewRequest_withCustomHeaders() {
 		"X-Test-Header":   expectedCustom,
 	}))
 	if err != nil {
-		suite.FailNowf("New() unexpected error: %v", err.Error())
+		suite.FailNowf("unexpected error", "New() unexpected error: %v", err.Error())
 	}
 
 	req, _ := c.NewRequest(ctx, http.MethodGet, "/foo", nil)
 
 	if got := req.Header.Get("Accept-Encoding"); got != expectedIdentity {
-		suite.FailNowf("New() Custom Accept Encoding Header = %s; expected %s", got, expectedIdentity)
+		suite.FailNowf("Accept-Encoding mismatch", "New() Custom Accept Encoding Header = %s; expected %s", got, expectedIdentity)
 	}
 	if got := req.Header.Get("X-Test-Header"); got != expectedCustom {
-		suite.FailNowf("New() Custom Accept Encoding Header = %s; expected %s", got, expectedCustom)
+		suite.FailNowf("X-Test-Header mismatch", "New() X-Test-Header = %s; expected %s", got, expectedCustom)
 	}
 }
 
@@ -284,9 +282,7 @@ func (suite *ClientTestSuite) TestDo() {
 	}
 
 	suite.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if m := http.MethodGet; m != r.Method {
-			suite.FailNowf("Request method = %v, expected %v", r.Method, m)
-		}
+		suite.testMethod(r, http.MethodGet)
 		fmt.Fprint(w, `{"A":"a"}`)
 	})
 
@@ -400,9 +396,7 @@ func (suite *ClientTestSuite) TestDo_completion_callback() {
 	}
 
 	suite.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if m := http.MethodGet; m != r.Method {
-			suite.FailNowf("", "Request method = %v, expected %v", r.Method, m)
-		}
+		suite.testMethod(r, http.MethodGet)
 		fmt.Fprint(w, `{"A":"a"}`)
 	})
 
@@ -472,9 +466,7 @@ func (suite *ClientTestSuite) TestCustomBaseURL_badURL() {
 
 // testMethod tests if the request method is the expected method.
 func (suite *ClientTestSuite) testMethod(r *http.Request, expected string) {
-	if expected != r.Method {
-		suite.FailNowf("Request method = %v, expected %v", r.Method, expected)
-	}
+	suite.Equal(expected, r.Method, "request method")
 }
 
 // handleOrderNotReady accepts an order and fails every other request.

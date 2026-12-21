@@ -74,7 +74,7 @@ func (suite *EventsTestSuite) TestGetMaintenanceEvents() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(sampleJSON))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -93,7 +93,7 @@ func (suite *EventsTestSuite) TestGetMaintenanceEvents_CaseInsensitive() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"message":"","terms":"","data":[]}`))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -121,7 +121,7 @@ func (suite *EventsTestSuite) TestGetMaintenanceEvents_MalformedJSON() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{not valid json`))
-		suite.Require().NoError(err)
+		suite.NoError(err)
 	})
 
 	_, err := suite.client.EventsService.GetMaintenanceEvents(context.Background(), "Scheduled")
@@ -176,7 +176,7 @@ func (suite *EventsTestSuite) TestGetOutageEvents() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(sampleJSON))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -206,7 +206,7 @@ func (suite *EventsTestSuite) TestGetOutageEvents_CaseInsensitive() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"message":"","terms":"","data":[]}`))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -225,7 +225,7 @@ func (suite *EventsTestSuite) TestGetOutageEvents_MalformedJSON() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{not valid json`))
-		suite.Require().NoError(err)
+		suite.NoError(err)
 	})
 
 	_, err := suite.client.EventsService.GetOutageEvents(context.Background(), "Ongoing")

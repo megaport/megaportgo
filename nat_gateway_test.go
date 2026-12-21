@@ -468,7 +468,8 @@ func (suite *NATGatewayClientTestSuite) TestDeleteNATGatewayDesignState() {
 			designDeleteCalled.Store(true)
 			fmt.Fprint(w, `{"message":"Nat gateway order item deleted successfully","terms":""}`)
 		default:
-			suite.FailNowf("unexpected method", "unexpected %s on %s", r.Method, getPath)
+			suite.Failf("unexpected method", "unexpected %s on %s", r.Method, getPath)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	})
 
@@ -919,11 +920,12 @@ func (suite *NATGatewayClientTestSuite) TestCreateNATGatewayPacketFilter() {
 	suite.mux.HandleFunc("/v3/products/nat_gateways/"+productUID+"/packet_filters", func(w http.ResponseWriter, r *http.Request) {
 		suite.Equal(http.MethodPost, r.Method)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
 		var got NATGatewayPacketFilterRequest
-		suite.Require().NoError(json.Unmarshal(body, &got))
+		if !suite.NoError(err) || !suite.NoError(json.Unmarshal(body, &got)) || !suite.Len(got.Entries, 1) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		suite.Equal("permit-https", got.Description)
-		suite.Len(got.Entries, 1)
 		suite.Equal(PacketFilterActionPermit, got.Entries[0].Action)
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprint(w, `{"message":"ok","terms":"","data":{"id":42,"description":"permit-https","entries":[{"action":"permit","sourceAddress":"0.0.0.0/0","destinationAddress":"10.0.0.0/24","destinationPorts":"443","ipProtocol":6}]}}`)
@@ -1061,15 +1063,19 @@ func (suite *NATGatewayClientTestSuite) TestCreateNATGatewayPrefixList() {
 	suite.mux.HandleFunc("/v3/products/nat_gateways/"+productUID+"/prefix_lists", func(w http.ResponseWriter, r *http.Request) {
 		suite.Equal(http.MethodPost, r.Method)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
 		// Verify request body uses string ge/le on the wire.
 		var got map[string]interface{}
-		suite.Require().NoError(json.Unmarshal(body, &got))
+		if !suite.NoError(err) || !suite.NoError(json.Unmarshal(body, &got)) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		entries, ok := got["entries"].([]interface{})
-		suite.Require().True(ok)
-		suite.Require().Len(entries, 1)
+		if !suite.True(ok) || !suite.Len(entries, 1) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		entry, ok := entries[0].(map[string]interface{})
-		suite.Require().True(ok)
+		suite.True(ok)
 		suite.Equal("24", entry["ge"])
 		suite.Equal("32", entry["le"])
 		w.Header().Set("Content-Type", "application/json")
@@ -1226,7 +1232,9 @@ func (suite *NATGatewayClientTestSuite) TestUpdateNATGatewayPrefixList() {
 		suite.Equal(http.MethodPut, r.Method)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.JSONEq(`{
 			"description": "updated",
@@ -1591,7 +1599,9 @@ func (suite *NATGatewayClientTestSuite) TestListNATGatewayIPRoutesPollTimeoutDur
 	})
 	suite.mux.HandleFunc("/v3/products/nat_gateways/"+productUID+"/diagnostics/routes/operation", func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
-		suite.Require().True(ok)
+		if !suite.True(ok) {
+			return
+		}
 		w.WriteHeader(http.StatusBadRequest)
 		flusher.Flush()
 		select {

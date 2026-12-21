@@ -87,7 +87,9 @@ func (suite *IXClientTestSuite) TestBuyIX() {
 		v := new([]IXOrder)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := *v
 		wantOrder := ixOrder
@@ -118,7 +120,9 @@ func (suite *IXClientTestSuite) TestBuyIX() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := wrapper.NetworkDesign
 		wantOrder := ixOrder
@@ -441,7 +445,9 @@ func (suite *IXClientTestSuite) TestUpdateIX() {
 		v := new(IXUpdate)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -714,7 +720,7 @@ func (suite *IXClientTestSuite) TestListIXs() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(productsResponse))
 		if err != nil {
-			suite.FailNowf("could not write response", "could not write response %v", err)
+			suite.Failf("could not write response", "could not write response %v", err)
 		}
 	})
 
@@ -1030,7 +1036,7 @@ func (suite *IXClientTestSuite) TestListIXsDeduplication() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(productsResponse))
 		if err != nil {
-			suite.FailNowf("could not write response", "could not write response %v", err)
+			suite.Failf("could not write response", "could not write response %v", err)
 		}
 	})
 

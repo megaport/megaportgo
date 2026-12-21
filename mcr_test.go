@@ -82,7 +82,9 @@ func (suite *MCRClientTestSuite) TestBuyMCR() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := wrapper.NetworkDesign
 		wantOrder := mcrOrder[0]
@@ -534,7 +536,9 @@ func (suite *MCRClientTestSuite) TestCreatePrefixFilterListGeLeEncoding() {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.JSONEq(wantMCRPrefixListGeLeBody, string(body))
 		fmt.Fprint(w, `{"message":"ok","terms":"","data":{"id":2819,"description":"ge-le-list","addressFamily":"IPv4","entries":[]}}`)
@@ -557,7 +561,9 @@ func (suite *MCRClientTestSuite) TestModifyMCRPrefixFilterListGeLeEncoding() {
 		suite.testMethod(r, http.MethodPut)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.JSONEq(wantMCRPrefixListGeLeBody, string(body))
 		fmt.Fprint(w, `{"message":"ok","terms":""}`)
@@ -610,7 +616,9 @@ func (suite *MCRClientTestSuite) TestModifyMCRPrefixFilterListEntriesNilVersusEm
 		suite.mux.HandleFunc(fmt.Sprintf("/v2/product/mcr2/%s/prefixList/%d", mcrId, tc.id), func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
 			if err != nil {
-				suite.FailNowf("could not read body", "%v", err)
+				suite.Failf("could not read body", "%v", err)
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
 			}
 			suite.JSONEq(tc.want, string(body))
 			fmt.Fprint(w, `{"message":"ok","terms":""}`)
@@ -935,7 +943,7 @@ func (suite *MCRClientTestSuite) TestListMCRs() {
 func (suite *MCRClientTestSuite) TestModifyMCRCostCentreTooLong() {
 	productUid := "36b3f68e-2f54-4331-bf94-f8984449365f"
 	suite.mux.HandleFunc(fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MCR, productUid), func(w http.ResponseWriter, r *http.Request) {
-		suite.FailNow("ModifyMCR must not call the API when CostCentre is too long")
+		suite.Fail("ModifyMCR must not call the API when CostCentre is too long")
 	})
 	gotRes, err := suite.client.MCRService.ModifyMCR(context.Background(), &ModifyMCRRequest{
 		MCRID:      productUid,
@@ -1059,7 +1067,9 @@ func (suite *MCRClientTestSuite) TestModifyMCR() {
 		v := new(ModifyProductRequest)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %V", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -1326,7 +1336,9 @@ func (suite *MCRClientTestSuite) TestBuyMCRWithIPsecValidation() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.NotNil(wrapper.NetworkDesign)
 		suite.Equal([]string{}, wrapper.DiscountCodes)
@@ -1358,7 +1370,9 @@ func (suite *MCRClientTestSuite) TestUpdateMCRWithAddOn() {
 		v := make(map[string]interface{})
 		err := json.NewDecoder(r.Body).Decode(&v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.Equal(AddOnTypeIPsec, v["addOnType"])
 		suite.Equal(float64(10), v["tunnelCount"])
@@ -1450,7 +1464,9 @@ func (suite *MCRClientTestSuite) TestUpdateMCRIPsecAddOn() {
 		v := make(map[string]interface{})
 		err := json.NewDecoder(r.Body).Decode(&v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 
 		suite.Equal(AddOnTypeIPsec, v["addOnType"])
@@ -1482,7 +1498,9 @@ func (suite *MCRClientTestSuite) TestUpdateMCRIPsecAddOnDisable() {
 		v := make(map[string]interface{})
 		err := json.NewDecoder(r.Body).Decode(&v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 
 		suite.Equal(AddOnTypeIPsec, v["addOnType"])

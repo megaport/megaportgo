@@ -147,7 +147,9 @@ func (suite *MVEClientTestSuite) TestBuyMVE() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 
 		orders := wrapper.NetworkDesign
@@ -607,11 +609,15 @@ func (suite *MVEClientTestSuite) TestModifyMVE() {
 	suite.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		v := new(ModifyProductRequest)
 		if err := json.Unmarshal(body, v); err != nil {
-			suite.FailNowf("could not decode json", "%v", err)
+			suite.Failf("could not decode json", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -648,11 +654,15 @@ func (suite *MVEClientTestSuite) TestModifyMVEMarketplaceVisibility() {
 	suite.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		v := new(ModifyProductRequest)
 		if err := json.Unmarshal(body, v); err != nil {
-			suite.FailNowf("could not decode json", "%v", err)
+			suite.Failf("could not decode json", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -697,11 +707,15 @@ func (suite *MVEClientTestSuite) TestModifyMVEWithVnics() {
 	suite.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
-			suite.FailNowf("could not read body", "%v", err)
+			suite.Failf("could not read body", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		v := new(ModifyProductRequest)
 		if err := json.Unmarshal(body, v); err != nil {
-			suite.FailNowf("could not decode json", "%v", err)
+			suite.Failf("could not decode json", "%v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -753,7 +767,7 @@ func (suite *MVEClientTestSuite) TestModifyMVECostCentreTooLong() {
 	ctx := context.Background()
 	path := fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MVE, "36b3f68e-2f54-4331-bf94-f8984449365f")
 	suite.mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		suite.FailNow("ModifyMVE must not call the API when CostCentre is too long")
+		suite.Fail("ModifyMVE must not call the API when CostCentre is too long")
 	})
 	req := &ModifyMVERequest{
 		MVEID:      "36b3f68e-2f54-4331-bf94-f8984449365f",
