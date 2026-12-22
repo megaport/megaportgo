@@ -290,7 +290,9 @@ func (suite *VXCClientTestSuite) TestBuyVXC() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := wrapper.NetworkDesign
 		wantOrder := vxcOrder[0]
@@ -1552,7 +1554,9 @@ func (suite *VXCClientTestSuite) TestUpdateVXC() {
 		v := new(VXCUpdate)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %V", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
@@ -1961,7 +1965,7 @@ func (suite *VXCClientTestSuite) TestListVXCs() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(productsResponse))
 		if err != nil {
-			suite.FailNowf("could not write response", "could not write response %v", err)
+			suite.Failf("could not write response", "could not write response %v", err)
 		}
 	})
 
@@ -2156,7 +2160,7 @@ func (suite *VXCClientTestSuite) TestListVXCsDeduplication() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(productsResponse))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -2265,7 +2269,7 @@ func (suite *VXCClientTestSuite) TestListVXCsWithDifferentProductTypes() {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(productsResponse))
 		if err != nil {
-			suite.FailNowf("Failed to write response", "Error: %v", err)
+			suite.Failf("Failed to write response", "Error: %v", err)
 		}
 	})
 
@@ -2567,11 +2571,16 @@ func (suite *VXCClientTestSuite) TestVXCDhcpPoolOnBuy() {
 			} `json:"networkDesign"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&wrapper); err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPost)
-		suite.Require().Len(wrapper.NetworkDesign, 1)
-		suite.Require().Len(wrapper.NetworkDesign[0].AssociatedVXCs, 1)
+		if !suite.Len(wrapper.NetworkDesign, 1) || !suite.Len(wrapper.NetworkDesign[0].AssociatedVXCs, 1) ||
+			!suite.Len(wrapper.NetworkDesign[0].AssociatedVXCs[0].AEnd.PartnerConfig.Interfaces, 1) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		gotPools = wrapper.NetworkDesign[0].AssociatedVXCs[0].AEnd.PartnerConfig.Interfaces[0].DhcpPools
 		fmt.Fprint(w, jblob)
 	})
@@ -2655,10 +2664,15 @@ func (suite *VXCClientTestSuite) TestVXCDhcpPoolOnUpdate() {
 			} `json:"bEndConfig"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
-		suite.Require().Len(body.BEndConfig.Interfaces, 1)
+		if !suite.Len(body.BEndConfig.Interfaces, 1) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
 		gotPools = body.BEndConfig.Interfaces[0].DhcpPools
 		fmt.Fprint(w, jblob)
 	})

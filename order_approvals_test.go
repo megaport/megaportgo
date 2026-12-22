@@ -265,7 +265,7 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApproval() {
 	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/approve", uid), func(w http.ResponseWriter, r *http.Request) {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
+		suite.NoError(err)
 		suite.JSONEq(`{"comment":"Looks good"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
@@ -283,7 +283,7 @@ func (suite *OrderApprovalClientTestSuite) TestApproveOrderApprovalEmptyComment(
 	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/approve", uid), func(w http.ResponseWriter, r *http.Request) {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
+		suite.NoError(err)
 		suite.JSONEq(`{}`, string(body))
 		fmt.Fprint(w, `{"message": "Order request approved successfully", "terms": "This data is subject to the Acceptable Use Policy https://www.megaport.com/legal/acceptable-use-policy"}`)
 	})
@@ -305,7 +305,7 @@ func (suite *OrderApprovalClientTestSuite) TestRejectOrderApproval() {
 	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/reject", uid), func(w http.ResponseWriter, r *http.Request) {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
+		suite.NoError(err)
 		suite.JSONEq(`{"comment":"Not approved"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})
@@ -329,7 +329,7 @@ func (suite *OrderApprovalClientTestSuite) TestWithdrawOrderApproval() {
 	suite.mux.HandleFunc(fmt.Sprintf("/v3/order_approvals/%s/withdraw", uid), func(w http.ResponseWriter, r *http.Request) {
 		suite.testMethod(r, http.MethodPost)
 		body, err := io.ReadAll(r.Body)
-		suite.Require().NoError(err)
+		suite.NoError(err)
 		suite.JSONEq(`{"comment":"No longer needed"}`, string(body))
 		fmt.Fprint(w, jblob)
 	})

@@ -86,7 +86,9 @@ func (suite *PortClientTestSuite) TestBuyPort() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := wrapper.NetworkDesign
 		wantOrder := portOrder[0]
@@ -167,7 +169,9 @@ func (suite *PortClientTestSuite) TestBuyPortAddToLag() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPost)
 		fmt.Fprint(w, jblob)
@@ -240,7 +244,9 @@ func (suite *PortClientTestSuite) TestBuyPortOmitsAggregationID() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPost)
 		fmt.Fprint(w, jblob)
@@ -479,7 +485,7 @@ func (suite *PortClientTestSuite) TestGetPort() {
 func (suite *PortClientTestSuite) TestModifyPortCostCentreTooLong() {
 	productUid := "36b3f68e-2f54-4331-bf94-f8984449365f"
 	suite.mux.HandleFunc(fmt.Sprintf("/v2/product/%s/%s", PRODUCT_MEGAPORT, productUid), func(w http.ResponseWriter, r *http.Request) {
-		suite.FailNow("ModifyPort must not call the API when CostCentre is too long")
+		suite.Fail("ModifyPort must not call the API when CostCentre is too long")
 	})
 	gotRes, err := suite.client.PortService.ModifyPort(context.Background(), &ModifyPortRequest{
 		PortID:     productUid,
@@ -586,7 +592,9 @@ func (suite *PortClientTestSuite) TestModifyPort() {
 		v := new(ModifyProductRequest)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %V", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)

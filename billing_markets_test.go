@@ -204,7 +204,9 @@ func (suite *BillingMarketClientTestSuite) TestSetBillingMarket() {
 		var reqBody SetBillingMarketRequest
 		err := json.NewDecoder(r.Body).Decode(&reqBody)
 		if err != nil {
-			suite.FailNowf("Failed to decode request body", "Error: %v", err)
+			suite.Failf("Failed to decode request body", "Error: %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 
 		// Verify request fields
@@ -214,7 +216,7 @@ func (suite *BillingMarketClientTestSuite) TestSetBillingMarket() {
 		suite.Equal(req.BillingContactPhone, reqBody.BillingContactPhone)
 		suite.Equal(req.BillingContactEmail, reqBody.BillingContactEmail)
 		suite.Equal(req.Address1, reqBody.Address1)
-		suite.Equal(*req.Address2, *reqBody.Address2)
+		suite.Equal(req.Address2, reqBody.Address2)
 		suite.Equal(req.City, reqBody.City)
 		suite.Equal(req.State, reqBody.State)
 		suite.Equal(req.Postcode, reqBody.Postcode)

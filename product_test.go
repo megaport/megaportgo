@@ -68,7 +68,9 @@ func (suite *ProductClientTestSuite) TestExecuteOrder() {
 		}
 		err := json.NewDecoder(r.Body).Decode(&wrapper)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could not decode json %v", err)
+			suite.Failf("could not decode json", "could not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		orders := wrapper.NetworkDesign
 		wantOrder := portOrder[0]
@@ -180,7 +182,9 @@ func (suite *ProductClientTestSuite) TestModifyProduct() {
 		v := new(ModifyProductRequest)
 		err := json.NewDecoder(r.Body).Decode(v)
 		if err != nil {
-			suite.FailNowf("could not decode json", "could  not decode json %v", err)
+			suite.Failf("could not decode json", "could  not decode json %v", err)
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
 		}
 		suite.testMethod(r, http.MethodPut)
 		fmt.Fprint(w, jblob)
