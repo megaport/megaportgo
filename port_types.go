@@ -29,6 +29,8 @@ type PortOrderConfirmation struct {
 }
 
 // Port represents a Megaport Port in the Megaport Port API.
+// SolutionUID, SolutionType and SolutionName name the Solution, such as a DCI, the Port belongs to.
+// They are empty when the Port is not part of a Solution.
 type Port struct {
 	ID                    int                     `json:"productId"`
 	UID                   string                  `json:"productUid"`
@@ -63,6 +65,9 @@ type Port struct {
 	AdminLocked           bool                    `json:"adminLocked"`
 	Cancelable            bool                    `json:"cancelable"`
 	DiversityZone         string                  `json:"diversityZone"`
+	SolutionUID           string                  `json:"solutionUid"`
+	SolutionType          string                  `json:"solutionType"`
+	SolutionName          string                  `json:"solutionName"`
 	VXCResources          PortResources           `json:"resources"`
 	LocationDetails       *ProductLocationDetails `json:"locationDetail"`
 	LagCount              int

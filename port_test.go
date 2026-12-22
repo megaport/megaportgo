@@ -441,6 +441,9 @@ func (suite *PortClientTestSuite) TestGetPort() {
 		LagCount:       2,
 		AssociatedVXCs: []*VXC{},
 		AssociatedIXs:  []*IX{},
+		SolutionUID:    "123e4567-e89b-12d3-a456-426614174003",
+		SolutionType:   SolutionTypeDCI,
+		SolutionName:   "Sydney DCI",
 	}
 
 	jblob := `{
@@ -448,7 +451,7 @@ func (suite *PortClientTestSuite) TestGetPort() {
             "terms": "This data is subject to the Acceptable Use Policy https://www.megaport.com/legal/acceptable-use-policy",
             "data": {
             "productId":999999,"productUid":"36b3f68e-2f54-4331-bf94-f8984449365f","productName":"test-port","productType":"megaport","provisioningStatus":"CONFIGURED","createDate":1706104800000,"createdBy":"","portSpeed":10000,"terminateDate":1737727200000,"liveDate":1737728200000,"market":"US","locationId":226,"usageAlgorithm":"","marketplaceVisibility":false,"vxcpermitted":true,"vxcAutoApproval":false,"secondaryName":"test-secondary-name","lagPrimary":false,"lagId":0,"aggregationId":12345,"companyUid":"32df7107-fdca-4c2a-8ccb-c6867813b3f2","companyName":"test-company","contractStartDate":1706104800000,"associatedVxcs": [],"associatedIxs": [],
-			"contractEndDate":1737727200000,"contractTermMonths":12,"attributeTags":null,"virtual":false,"buyoutPort":false,"locked":false,"adminLocked":false,"cancelable":true,"locationDetail":{"name":"Test Location","city":"Atlanta","metro":"Atlanta","country":"USA"},"resources":{"interface":{"demarcation":"","description":"","id":0,"loa_template":"","media":"","name":"","port_speed":0,"resource_name":"","resource_type":"","up":0}}
+			"contractEndDate":1737727200000,"contractTermMonths":12,"attributeTags":null,"virtual":false,"buyoutPort":false,"locked":false,"adminLocked":false,"cancelable":true,"solutionUid":"123e4567-e89b-12d3-a456-426614174003","solutionType":"DCI","solutionName":"Sydney DCI","locationDetail":{"name":"Test Location","city":"Atlanta","metro":"Atlanta","country":"USA"},"resources":{"interface":{"demarcation":"","description":"","id":0,"loa_template":"","media":"","name":"","port_speed":0,"resource_name":"","resource_type":"","up":0}}
             }
             }`
 

@@ -1,6 +1,7 @@
 # Unreleased
 
 ## New Features
+- Add `SolutionUID`, `SolutionType` and `SolutionName` to `Port` and `VXC`, so `GetPort`, `GetVXC` and the list calls return the Solution, such as a DCI, that the product belongs to. The API leaves them out for a product in no Solution, and they are then empty. The API reports a Solution whether it is active or not.
 - Add `MetroID` and `Storage` to `LocationV3`: the ID of the location's metro, and the object, block and file storage tiers sold there, as `StorageTier` values. `Tiers` is empty when the location does not sell that storage type.
 - Add `None` to `LocationV3DiversityZones` for the `none` diversity zone that `GET /v3/locations` returns: capacity with no red or blue zone. Some locations sell Ports only there. The `LocationV3` helpers (`GetMegaportSpeeds`, `GetMCRSpeeds`, `HasMCRSupport`, `HasMVESupport`, `GetMVEMaxCpuCores`, `GetNATGatewaySpeeds`, `HasNATGatewaySupport`, `SupportsNATGatewaySpeed`) and `IsOrderable` now count it, so they can report capacity that is not in the red or blue zone. `none` appears only in responses; to order on it, leave the diversity zone empty.
 - Add `RateLimit` to `BuyDCIRequest`, the speed of the DCI: the rate limit of its VXC. `PortSpeed` is now the speed of the Ports only, so a DCI can ride on Ports that are larger than its speed, such as a 25000 Mbps DCI on 100000 Mbps Ports. A zero `RateLimit` takes `PortSpeed`, which keeps the earlier behavior.
