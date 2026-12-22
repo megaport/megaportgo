@@ -1600,6 +1600,7 @@ func (suite *NATGatewayClientTestSuite) TestListNATGatewayIPRoutesPollTimeoutDur
 	suite.mux.HandleFunc("/v3/products/nat_gateways/"+productUID+"/diagnostics/routes/operation", func(w http.ResponseWriter, r *http.Request) {
 		flusher, ok := w.(http.Flusher)
 		if !suite.True(ok) {
+			http.Error(w, "response writer is not a flusher", http.StatusInternalServerError)
 			return
 		}
 		w.WriteHeader(http.StatusBadRequest)

@@ -71,7 +71,7 @@
 - The `WaitForProvision` and `WaitForUpdate` waits on `BuyPort`, `BuyMCR`, `BuyMVE`, `BuyVXC`, `BuyIX`, `BuyDCI`, `ModifyPort`, `ModifyMCR`, `ModifyMVE`, `UpdateVXC` and `UpdateIX`, and `WaitForMCRReady`, check the status once more when the wait time ends. A product that turned ready in the last 30 seconds used to fail with `time expired` about half the time when the wait time was a multiple of 30 seconds, which includes the 5-minute default.
 
 ## Notes
-- Unit test mock handlers no longer call `FailNow`, which Go allows only on the test goroutine. A failing handler check now reports its own message, and the client gets an HTTP response instead of an `EOF`.
+- Unit test mock handlers no longer call `FailNow`, which Go allows only on the test goroutine. A failing handler check no longer adds an `EOF` error to the test output.
 
 # 1.0.0 Release
 

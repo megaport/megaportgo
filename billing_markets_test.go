@@ -216,7 +216,7 @@ func (suite *BillingMarketClientTestSuite) TestSetBillingMarket() {
 		suite.Equal(req.BillingContactPhone, reqBody.BillingContactPhone)
 		suite.Equal(req.BillingContactEmail, reqBody.BillingContactEmail)
 		suite.Equal(req.Address1, reqBody.Address1)
-		suite.Equal(*req.Address2, *reqBody.Address2)
+		suite.Equal(req.Address2, reqBody.Address2)
 		suite.Equal(req.City, reqBody.City)
 		suite.Equal(req.State, reqBody.State)
 		suite.Equal(req.Postcode, reqBody.Postcode)
