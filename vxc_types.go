@@ -14,6 +14,8 @@ const PARTNER_AWS string = "AWS"
 const PARTNER_OCI string = "ORACLE"
 
 // VXC represents a Virtual Cross Connect in the Megaport VXC API.
+// SolutionUID, SolutionType and SolutionName name the Solution, such as a DCI, the VXC belongs to.
+// They are empty when the VXC is not part of a Solution.
 type VXC struct {
 	ID                 int                 `json:"productId"`
 	UID                string              `json:"productUid"`
@@ -43,6 +45,9 @@ type VXC struct {
 	AdminLocked        bool                `json:"adminLocked"`
 	AttributeTags      map[string]string   `json:"attributeTags"`
 	Cancelable         bool                `json:"cancelable"`
+	SolutionUID        string              `json:"solutionUid"`
+	SolutionType       string              `json:"solutionType"`
+	SolutionName       string              `json:"solutionName"`
 }
 
 var emptyVLL = []byte(`[]`)

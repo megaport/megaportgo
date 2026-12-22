@@ -395,6 +395,9 @@ func (suite *VXCClientTestSuite) TestGetVXC() {
 		AttributeTags:      map[string]string{},
 		Cancelable:         true,
 		Shutdown:           false,
+		SolutionUID:        "123e4567-e89b-12d3-a456-426614174003",
+		SolutionType:       SolutionTypeDCI,
+		SolutionName:       "Sydney DCI",
 		AEndConfiguration: VXCEndConfiguration{
 			OwnerUID:   companyUid,
 			UID:        portUid,
@@ -479,6 +482,9 @@ func (suite *VXCClientTestSuite) TestGetVXC() {
 			"up": false,
 			"shutdown": false,
 			"cancelable": true,
+			"solutionUid": "123e4567-e89b-12d3-a456-426614174003",
+			"solutionType": "DCI",
+			"solutionName": "Sydney DCI",
 			"aEnd": {
 				"ownerUid": "32df7107-fdca-4c2a-8ccb-c6867813b3f2",
 				"productUid": "9b1c46c7-1e8d-4035-bf38-1bc60d346d57",
